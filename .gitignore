@@ -1,6 +1,27 @@
-build/
+
+# Gradle
 .gradle/
-bin/
+build/
+
+# Java compiled files
 *.class
-.vscode/
+*.jar
+*.war
+
+# IDE - IntelliJ IDEA
 .idea/
+*.iml
+
+# IDE - Visual Studio Code
+.vscode/
+
+# Binary files
+bin/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.log
+*.tmp

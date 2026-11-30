@@ -12,7 +12,7 @@ Pada proyek ini, kelompok kami mengimplementasikan **Map Type B: Blue Resort** d
 K01-I-IF2010-OOP-2026/
 ├── src/                  
 ├── config/               
-│   └── BlueResort.txt
+│   └── blue_resort.txt
 ├── doc/                  
 ├── build.gradle          
 ├── Makefile              
@@ -55,10 +55,10 @@ Pastikan terminal berada di direktori utama (*root*) repository, lalu jalankan p
 
 | NIM | Nama | Tugas |
 | :--- | :--- | :--- |
-| 18225027 | Pelangi Putri Sanyoto | **Map, Environment & Infra:** Setup repository, Gradle, `Makefile`, `README.md`, konfigurasi `config/BlueResort.txt`, dan logging SLF4J; merancang Diagram 4 & 5 serta dokumen pembagian tugas; mengimplementasikan `GameMap`, `Grid<T>`, hierarki `Tile` & `Block`, mekanisme lingkungan Blue Resort (`WaterTile`, `SwitchTile`, `GateTile` dengan tunda penutupan), `MapLoader`, `TileFactory`, `MapValidator` (validasi dimensi, spawn, dan keterjangkauan BFS), serta hierarki `GameException`. |
+| 18225027 | Pelangi Putri Sanyoto | **Map, Environment & Infra:** Setup repository, Gradle, `Makefile`, `README.md`, konfigurasi `config/BlueResort.txt`, dan logging SLF4J; merancang Diagram 4 & 5 dan menggabungkan seluruh Class Diagram; mengimplementasikan `GameMap`, `Grid<T>`, hierarki `Tile` & `Block`, mekanisme lingkungan Blue Resort (`WaterTile`, `SwitchTile`, `GateTile` dengan tunda penutupan), `MapLoader`, `TileFactory`, `MapValidator` (validasi dimensi, spawn, dan keterjangkauan BFS), serta hierarki `GameException`. |
 | 18225033 | Faiq Fadhlul Bahri | **Enemy & Boss Leviathan:** Merancang Diagram 3 (state Boss dan rute patroli 5 Normal Enemy); mengimplementasikan `PatrolEnemy`, `ChaseEnemy` (deteksi jarak 3 tile dan pathfinding BFS via `Pathfinder`), kerangka `Boss` (sistem fase, warning `!` 1 detik, cooldown 5 detik, kondisi rentan 4 detik, aturan tidak mengulang serangan sama), serta Boss **Leviathan** dengan 4 pola serangan (`TailSplash`, `AnglerSmash`, `BubbleAttack` + projectile `Bubble`, dan `Tsunami`). |
 | 18225079 | Grasella | **Player, Bomb, Explosion & Power-Up:** Merancang Diagram 2 dan aturan penyebaran ledakan; mengimplementasikan `Player` (pergerakan, kecepatan efektif di `WaterTile`, sistem nyawa, respawn, dan invulnerability 1,5 detik), 3 jenis bom (`NormalBomb`, `PumpedBomb`, `RemoteBomb` beserta `BombFactory`), aksi remote detonate, `Explosion` & `ExplosionHandler` (chain reaction terbatas), serta `PowerUp` & `PowerUpSpawner` (peluang drop 30% dan jaminan drop `Remote Detonator`). |
-| 18225091 | Muhammad Orkhan | **Core, Game Flow & GUI:** Merancang Diagram 1 (arsitektur thread & locking) dan menggabungkan seluruh Class Diagram; mengimplementasikan `GameManager` (Singleton), `GameWorld`, `GameState`, multithreading (`GameLoop`, `EnemyLoop`, `BombMapLoop`, `GameTimer`), `ScoreManager`, alur Menu Utama, *How to Play*, Pause/Restart/Game Over, serta antarmuka **GUI** (`GuiRenderer` dan penanganan input keyboard GUI berbasis `Command`). |
+| 18225091 | Muhammad Orkhan | **Core, Game Flow & GUI:** Merancang Diagram 1 (arsitektur thread & locking); mengimplementasikan `GameManager` (Singleton), `GameWorld`, `GameState`, multithreading (`GameLoop`, `EnemyLoop`, `BombMapLoop`, `GameTimer`), `ScoreManager`, alur Menu Utama, *How to Play*, Pause/Restart/Game Over, serta antarmuka **GUI** (`GuiRenderer` dan penanganan input keyboard GUI berbasis `Command`). |
 
 ---
 
