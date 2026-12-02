@@ -1,0 +1,39 @@
+package core;
+
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+
+import core.command.Command;
+
+final class GameLoop implements Runnable {
+
+    static final int TICK_MILLIS = 16;
+
+    private final GameWorld world;
+    private final BlockingQueue<Command> commands = new ArrayBlockingQueue<>(16);
+    private long lastTickNanos = System.nanoTime();
+
+    GameLoop(GameWorld world) {
+        this.world = world;
+    }
+
+    void enqueue(Command command) {
+        // Kalau antrean penuh, input baru dilepas biar Swing ga ikut nunggu.
+        commands.offer(command);
+    }
+
+    @Override
+    public void run() {
+        long now = System.nanoTime();
+        double deltaTime = (now - lastTickNanos) / 1_000_000_000.0;
+        lastTickNanos = now;
+
+        // Cooldown tetap berkurang walaupun lagi ga ada tombol yang ditekan.
+        world.updatePlayer(deltaTime);
+
+        Command command = commands.poll();
+        if (command != null) {
+            command.execute(world);
+        }
+    }
+}
