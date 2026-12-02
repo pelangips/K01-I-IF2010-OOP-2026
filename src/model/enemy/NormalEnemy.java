@@ -11,6 +11,7 @@ public abstract class NormalEnemy extends Enemy {
     public static final int DEFAULT_SCORE = 100;
     protected final List<Position> patrolRoute;
     protected int routeIndex;
+    protected int routeStep;
 
     protected NormalEnemy(Position position, double speed, List<Position> patrolRoute ) {
         super(position, speed, DEFAULT_HEALTH, DEFAULT_SCORE);
@@ -19,6 +20,7 @@ public abstract class NormalEnemy extends Enemy {
         }
         this.patrolRoute = List.copyOf(patrolRoute);
         this.routeIndex = 0;
+        this.routeStep = 1;
     }
 
     protected Direction findAdjacentDirection(Position from, Position to) {
@@ -34,8 +36,35 @@ public abstract class NormalEnemy extends Enemy {
         return patrolRoute.get(routeIndex);
     }
 
+    private int computeNextIndex(int fromIndex) {
+        int size = patrolRoute.size();
+        int candidate = fromIndex + routeStep;
+
+        if (candidate >= 0 && candidate < size) {
+            return candidate;
+        }
+
+        int wrapped = (candidate + size) % size;
+        if(findAdjacentDirection(patrolRoute.get(fromIndex), patrolRoute.get(wrapped)) != null) {
+            return wrapped;
+        }
+
+        routeStep = -routeStep;
+        return fromIndex + routeStep;
+    }
+
     protected void advanceRouteIndex() {
-        routeIndex = (routeIndex + 1) % patrolRoute.size();
+        routeIndex = computeNextIndex(routeIndex);
+    }
+
+    protected boolean reverseRoute() {
+        int currentPosIdx = patrolRoute.indexOf(position);
+        if (currentPosIdx == -1) {
+            return false;
+        }
+        routeStep = -routeStep;
+        routeIndex = computeNextIndex(currentPosIdx);
+        return true;
     }
 
     public List<Position> getPatrolRoute() {
@@ -48,7 +77,7 @@ public abstract class NormalEnemy extends Enemy {
     }
 
     public boolean moveAlongRoute(Predicate<Position> canEnter) {
-        if (!isAlive() || patrolRoute.size() <= 1) {
+        if (!isAlive() || patrolRoute.size() <= 1 || moveCooldown > 0) {
             return false;
         }
 
@@ -60,6 +89,17 @@ public abstract class NormalEnemy extends Enemy {
         Direction stepDir = findAdjacentDirection (position, target);
         if (stepDir == null) {
             return false;
+        }
+
+        if(!canEnter.test(target)) {
+            if(!reverseRoute()) {
+                return false;
+            }
+            target = getCurrentPatrolTarget();
+            stepDir = findAdjacentDirection(position, target);
+            if(stepDir == null) {
+                return false;
+            }
         }
 
         boolean moved = tryMove(stepDir, canEnter);
