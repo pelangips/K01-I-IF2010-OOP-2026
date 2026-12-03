@@ -27,6 +27,7 @@ application {
 processResources {
     from('assets') {
         into 'assets'
-        include '**/*.png', '**/*.ttf', 'fonts/OFL.txt'
+        // Efek suara ikut JAR. Musik demo tetap dibaca dari file lokal.
+        include '**/*.png', '**/*.ttf', 'fonts/OFL.txt', 'soundtrack/sfx/*.wav'
     }
 }

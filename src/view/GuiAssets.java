@@ -84,6 +84,7 @@ final class GuiAssets {
         }
     }
 
+    // Ambil aset dari classpath agar jalur yang sama bisa dipakai saat run dari Gradle atau JAR.
     private static InputStream open(String path) throws IOException {
         InputStream input = GuiAssets.class.getResourceAsStream("/assets/" + path);
         if (input == null) {

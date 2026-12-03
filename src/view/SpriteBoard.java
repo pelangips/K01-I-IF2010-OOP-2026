@@ -100,6 +100,7 @@ final class SpriteBoard extends JPanel {
         canvas.dispose();
     }
 
+    // Gambar ulang medan hanya saat ukuran petak atau isi map berubah supaya animasi tetap ringan.
     private BufferedImage terrainImage(char[][] terrain, int tile) {
         int width = terrain[0].length * tile;
         int height = terrain.length * tile;
@@ -133,6 +134,7 @@ final class SpriteBoard extends JPanel {
         return new Rectangle((getWidth() - width) / 2, (getHeight() - height) / 2, width, height);
     }
 
+    // Geser sprite sesuai waktu langkah. Posisi tujuan tetap dipakai untuk aturan gerak dan tabrakan.
     private void drawAt(Graphics2D canvas, char symbol, Position position, TileMotion motion,
                         Rectangle board, int tile, long now) {
         double col = position.col();

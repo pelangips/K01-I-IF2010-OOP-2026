@@ -73,6 +73,7 @@ public class Bubble extends Projectile {
         return targetPosition;
     }
 
+    // Hitung lintasan peringatan dengan aturan gerak yang sama tanpa memindahkan gelembung.
     public Set<Position> previewPath(Predicate<Position> blocksMovement) {
         Set<Position> tiles = new LinkedHashSet<>();
         Position tile = position;

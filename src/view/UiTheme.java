@@ -37,6 +37,7 @@ final class UiTheme {
         canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
     }
 
+    // Pakai lapisan bayangan, isi, dan garis tepi yang sama di panel, HUD, dan papan permainan.
     static void cartoonBox(Graphics2D canvas, int x, int y, int width, int height, int arc, Color fill, int depth) {
         canvas.setColor(SHADOW);
         canvas.fillRoundRect(x, y + depth, width, height, arc, arc);

@@ -31,6 +31,8 @@ public class Player extends MovableEntity implements Damageable {
     public static final double MAX_SPEED_BONUS = 1.0; // maks +100%
 
     private int lives = START_LIVES;
+    // Pisahkan jumlah nyawa yang hilang dari sisa nyawa karena Heart bisa menambahkannya kembali.
+    private int livesLost;
     private int bombCapacity = START_BOMB_CAPACITY;
     private int activeBombs = 0;
     private int blastRange = START_BLAST_RANGE;
@@ -100,6 +102,7 @@ public class Player extends MovableEntity implements Damageable {
     public void takeDamage(int amount) {
         if (invulnerable || !isAlive()) return;
         lives--;
+        livesLost++;
         if (isAlive()) respawnPending = true; // nanti GameWorld manggil respawn()
     }
 
@@ -183,6 +186,7 @@ public class Player extends MovableEntity implements Damageable {
 
     // getter
     public int getLives() { return lives; }
+    public int getLivesLost() { return livesLost; }
     public int getBombCapacity() { return bombCapacity; }
     public int getActiveBombs() { return activeBombs; }
     public int getBlastRange() { return blastRange; }

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 
+import core.WorldSnapshot.SoundEvents;
 import core.WorldSnapshot.SpriteView;
 import exception.BombPlacementException;
 import model.block.DestructibleBlock;
@@ -66,6 +67,8 @@ public final class GameWorld {
     private final ExplosionHandler explosionHandler;
     private final GameTimer timer = new GameTimer();
     private final ScoreManager scoreManager = new ScoreManager();
+    private int playerSteps;
+    private int detonations;
     private String message = "";
 
     GameWorld(GameMap map) {
@@ -134,6 +137,8 @@ public final class GameWorld {
                 return false;
             }
 
+            // Catat langkah setelah gerak berhasil supaya menabrak penghalang tidak memicu suara.
+            playerSteps++;
             enterPlayerTile();
             applyExplosionDamage();
             applyEnemyDamage();
@@ -391,6 +396,7 @@ public final class GameWorld {
             }
 
             ExplosionResult result = explosionHandler.resolve(bombs);
+            detonations += result.explosions().size();
             explosions.addAll(result.explosions());
             powerUps.addAll(result.newPowerUps());
             bombs.removeIf(bomb -> !bomb.isActive());
@@ -475,7 +481,8 @@ public final class GameWorld {
                 scoreManager.getScore(), timer.getRemainingSeconds(),
                 player.getSelectedBombType(), bombCapacity - player.getActiveBombs(),
                 bombCapacity, enemies.size(), boss == null ? 0 : boss.getHealth(),
-                boss != null && boss.isVulnerable(), message, player.getTileMotion(), projectiles, player.isInvulnerable()
+                boss != null && boss.isVulnerable(), message, player.getTileMotion(), projectiles, player.isInvulnerable(),
+                new SoundEvents(playerSteps, player.getLivesLost(), detonations)
             );
         } finally {
             lock.unlock();

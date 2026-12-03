@@ -32,6 +32,7 @@ public class TsunamiAttack implements AttackPattern {
         }
     }
 
+    // Untuk fase kedua, pilih jalur di sisi dalam arena saat target berada dekat tepi.
     private int pickAdjacentIndex(int index, int maxLimit) {
         if(index + 1 < maxLimit) {
             return index + 1;

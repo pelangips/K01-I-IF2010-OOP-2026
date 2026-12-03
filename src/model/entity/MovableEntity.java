@@ -33,6 +33,7 @@ public abstract class MovableEntity extends Entity implements Updatable {
         if (!canEnter.test(next)) return false;
         Position origin = position;
         setPosition(next);
+        // Simpan asal dan waktu langkah untuk menggambar perpindahan sprite antarpetak.
         stepOrigin = origin;
         stepStartedAt = System.nanoTime();
         moveCooldown = 1.0 / getEffectiveSpeed(); // makin cepet speed, makin pendek cooldownnya
