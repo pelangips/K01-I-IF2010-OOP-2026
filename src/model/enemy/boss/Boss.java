@@ -73,7 +73,7 @@ public abstract class Boss extends Enemy {
     protected void startWarning (AttackPattern pattern, AttackContext context) {
         Set<Position> targets = pattern.computeTargets(context);
         double duration = pattern.getDuration(currentPhase);
-        currentAttack = new AttackInstance(pattern, targets, direction, duration);
+        currentAttack = new AttackInstance(pattern, targets, pattern.warningTiles(context, targets), direction, duration);
         lastAttack = pattern;
         state = BossState.WARNING;
         stateTimer = WARNING_DURATION;

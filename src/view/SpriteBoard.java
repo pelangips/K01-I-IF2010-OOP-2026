@@ -78,7 +78,7 @@ final class SpriteBoard extends JPanel {
                 int x = board.x + col * tile;
                 int y = board.y + row * tile;
                 switch (effects[row][col]) {
-                    case 'u', '!' -> drawSprite(canvas, effects[row][col], x, y, tile);
+                    case 'U', '!' -> drawSprite(canvas, effects[row][col], x, y, tile);
                     case '~' -> {
                         canvas.setColor(WATER_ATTACK);
                         canvas.fillRect(x, y, tile, tile);

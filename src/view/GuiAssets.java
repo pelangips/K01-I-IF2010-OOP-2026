@@ -32,7 +32,7 @@ final class GuiAssets {
         sprite('E', "enemy_patrol_kepiting", "Patrol Enemy"),
         sprite('C', "enemy_chase_ikanbuntal", "Chase Enemy"),
         sprite('L', "boss_leviathan", "Leviathan"),
-        sprite('u', "boss_bubble", "Bubble"),
+        sprite('U', "boss_bubble", "Bubble"),
         sprite('*', "effect_ledakan", "Explosion"),
         sprite('!', "effect_peringatan", "Boss warning"),
         sprite('b', "powerup_bomb_up", "Bomb Up"),

@@ -21,7 +21,7 @@ public class TailSplashAttack implements AttackPattern {
 
     @Override
     public boolean isUsable(AttackContext context) {
-        return context != null && context.bossPos() != null;
+        return context != null && computeTargets(context).contains(context.playerPos());
     }
 
     @Override
@@ -41,9 +41,6 @@ public class TailSplashAttack implements AttackPattern {
                 }
                 Position candidate = new Position(bossPos.row() + dr, bossPos.col() + dc);
                 if(!context.isInBounds(candidate)) {
-                    continue;
-                }
-                if(context.blocksAttack() != null && context.blocksAttack().test(candidate)) {
                     continue;
                 }
                 targets.add(candidate);

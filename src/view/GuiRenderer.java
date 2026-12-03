@@ -8,10 +8,17 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.KeyEventDispatcher;
+import java.awt.KeyboardFocusManager;
 import java.awt.LayoutManager;
 import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
+import java.beans.PropertyChangeListener;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -53,6 +60,18 @@ public final class GuiRenderer extends JPanel {
     private final GameManager gameManager;
     private final Runnable onExit;
     private final ImageIcon logo;
+    private final Map<Integer, Direction> heldKeys = new LinkedHashMap<>();
+    private final KeyEventDispatcher movementRelease = event -> {
+        if (event.getID() == KeyEvent.KEY_RELEASED) {
+            releaseMovement(event.getKeyCode());
+        }
+        return false;
+    };
+    private final PropertyChangeListener windowFocus = event -> {
+        if (event.getOldValue() == SwingUtilities.getWindowAncestor(this)) {
+            clearMovement();
+        }
+    };
     private Timer boardTimer;
 
     public GuiRenderer(GameManager gameManager, Runnable onExit) {
@@ -88,16 +107,14 @@ public final class GuiRenderer extends JPanel {
     }
 
     private void bindGameKeys() {
-        // Tombol gerak tetep kebaca walaupun fokusnya lagi di tombol Main Menu.
-        InputMap movementKeys = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
         for (Direction direction : Direction.values()) {
-            bindCommand(direction.name(), new MoveCommand(direction));
+            bindMovement(direction.name(), direction);
         }
 
-        movementKeys.put(KeyStroke.getKeyStroke("W"), Direction.UP.name());
-        movementKeys.put(KeyStroke.getKeyStroke("A"), Direction.LEFT.name());
-        movementKeys.put(KeyStroke.getKeyStroke("S"), Direction.DOWN.name());
-        movementKeys.put(KeyStroke.getKeyStroke("D"), Direction.RIGHT.name());
+        bindMovement("W", Direction.UP);
+        bindMovement("A", Direction.LEFT);
+        bindMovement("S", Direction.DOWN);
+        bindMovement("D", Direction.RIGHT);
 
         bindCommand("B", new PlaceBombCommand());
         bindCommand("1", new SelectBombCommand(BombType.NORMAL));
@@ -106,13 +123,46 @@ public final class GuiRenderer extends JPanel {
         bindCommand("Q", new DetonateCommand());
 
         // Esc diproses pas dilepas supaya ditahan sekali ga bolak-balik pause/resume.
-        movementKeys.put(KeyStroke.getKeyStroke("released ESCAPE"), "togglePause");
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("released ESCAPE"), "togglePause");
         getActionMap().put("togglePause", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent event) {
                 togglePause();
             }
         });
+    }
+
+    private void bindMovement(String key, Direction direction) {
+        KeyStroke press = KeyStroke.getKeyStroke(key);
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(press, key);
+        Command step = new MoveCommand(direction);
+        getActionMap().put(key, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                if (gameManager.getState() == GameState.PLAYING
+                        && heldKeys.putIfAbsent(press.getKeyCode(), direction) == null) {
+                    // Antrekan langkah pertama agar ketukan yang sangat pendek tetap dibaca.
+                    gameManager.enqueueCommand(step);
+                    gameManager.setHeldDirection(direction);
+                }
+            }
+        });
+    }
+
+    private void releaseMovement(int keyCode) {
+        if (heldKeys.remove(keyCode) == null) {
+            return;
+        }
+        Direction current = null;
+        for (Direction held : heldKeys.values()) {
+            current = held;
+        }
+        gameManager.setHeldDirection(current);
+    }
+
+    private void clearMovement() {
+        heldKeys.clear();
+        gameManager.setHeldDirection(null);
     }
 
     private void bindCommand(String key, Command command) {
@@ -128,6 +178,7 @@ public final class GuiRenderer extends JPanel {
 
     private void render() {
         stopBoardTimer();
+        clearMovement();
         removeAll();
         GameState state = gameManager.getState();
         switch (state) {
@@ -149,7 +200,19 @@ public final class GuiRenderer extends JPanel {
     }
 
     @Override
+    public void addNotify() {
+        super.addNotify();
+        KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        focus.addKeyEventDispatcher(movementRelease);
+        focus.addPropertyChangeListener("focusedWindow", windowFocus);
+    }
+
+    @Override
     public void removeNotify() {
+        KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        focus.removeKeyEventDispatcher(movementRelease);
+        focus.removePropertyChangeListener("focusedWindow", windowFocus);
+        clearMovement();
         stopBoardTimer();
         super.removeNotify();
     }
@@ -168,8 +231,46 @@ public final class GuiRenderer extends JPanel {
         menu.setOpaque(false);
         menu.add(new JLabel(logo, SwingConstants.CENTER), BorderLayout.NORTH);
         menu.add(buttonRows(startButton, helpButton, exitButton), BorderLayout.CENTER);
+        JLabel feedback = label(" ", 13f, true);
+        feedback.setHorizontalAlignment(SwingConstants.CENTER);
+        feedback.setBackground(CREAM);
+        feedback.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
+        menu.add(feedback, BorderLayout.SOUTH);
+        bindMenuKeys(feedback, startButton, helpButton, exitButton);
         showCentered(menu);
         SwingUtilities.invokeLater(startButton::requestFocusInWindow);
+    }
+
+    private void bindMenuKeys(JLabel feedback, JButton... options) {
+        for (int index = 0; index < options.length; index++) {
+            JButton button = options[index];
+            JButton previous = options[(index + options.length - 1) % options.length];
+            JButton next = options[(index + 1) % options.length];
+            button.addKeyListener(new KeyAdapter() {
+                @Override
+                public void keyPressed(KeyEvent event) {
+                    if (event.isAltDown() || event.isControlDown() || event.isMetaDown()) {
+                        return;
+                    }
+                    switch (event.getKeyCode()) {
+                        case KeyEvent.VK_UP -> previous.requestFocusInWindow();
+                        case KeyEvent.VK_DOWN -> next.requestFocusInWindow();
+                        case KeyEvent.VK_ENTER -> button.doClick(0);
+                        case KeyEvent.VK_SPACE, KeyEvent.VK_TAB, KeyEvent.VK_SHIFT, KeyEvent.VK_CONTROL,
+                             KeyEvent.VK_ALT, KeyEvent.VK_META -> { return; }
+                        default -> {
+                            feedback.setText("Invalid key. Use the arrow keys or Tab, then press Enter.");
+                            feedback.setOpaque(true);
+                            event.consume();
+                            return;
+                        }
+                    }
+                    feedback.setText(" ");
+                    feedback.setOpaque(false);
+                    event.consume();
+                }
+            });
+        }
     }
 
     private void showPauseMenu() {
@@ -331,6 +432,7 @@ public final class GuiRenderer extends JPanel {
         JLabel controls = label("Arrows/WASD  Move     B  Place     1/2/3  Select     Q  Detonate     Esc  Pause", 13f, false);
         footer.add(controls, BorderLayout.CENTER);
         add(footer, BorderLayout.SOUTH);
+        SwingUtilities.invokeLater(pause::requestFocusInWindow);
 
         updateHud(snapshot, lives, score, time, bomb, enemies, boss, message);
         boardTimer = new Timer(BOARD_REFRESH_MILLIS, event -> {

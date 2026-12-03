@@ -10,6 +10,7 @@ import exception.InvalidMapException;
 import model.map.GameMap;
 import model.map.MapLoader;
 import model.map.MapValidator;
+import util.Direction;
 
 public final class GameManager {
 
@@ -106,6 +107,12 @@ public final class GameManager {
     public synchronized void enqueueCommand(Command command) {
         if (state == GameState.PLAYING) {
             gameLoop.enqueue(command);
+        }
+    }
+
+    public synchronized void setHeldDirection(Direction direction) {
+        if (state == GameState.PLAYING) {
+            gameLoop.setHeldDirection(direction);
         }
     }
 

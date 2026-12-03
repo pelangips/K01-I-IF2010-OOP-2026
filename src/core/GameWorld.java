@@ -486,13 +486,13 @@ public final class GameWorld {
         }
 
         if (boss.getState() == BossState.WARNING) {
-            for (Position position : boss.getActiveTargets()) {
+            for (Position position : boss.getCurrentAttack().getWarningTiles()) {
                 writeSymbol(effects, position, '!');
             }
         } else if (boss.getState() == BossState.ATTACKING) {
             if (boss.getCurrentAttack().getPattern() instanceof BubbleAttack) {
                 for (Bubble bubble : boss.getActiveBubbles()) {
-                    writeSymbol(effects, bubble.getPosition(), 'u');
+                    writeSymbol(effects, bubble.getPosition(), bubble.getSymbol());
                 }
             } else {
                 for (Position position : boss.getActiveTargets()) {
