@@ -84,6 +84,6 @@ public class AnglerSmashAttack implements AttackPattern {
 
     @Override
     public boolean makeBossVulnerable() {
-        return true;
+        return false;
     }
 }

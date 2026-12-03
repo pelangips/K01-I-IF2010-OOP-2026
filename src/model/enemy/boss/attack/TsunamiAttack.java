@@ -84,6 +84,6 @@ public class TsunamiAttack implements AttackPattern {
 
     @Override
     public boolean makeBossVulnerable() {
-        return false;
+        return true;
     }
 }
