@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 
+import core.WorldSnapshot.SpriteView;
 import exception.BombPlacementException;
 import model.block.DestructibleBlock;
 import model.bomb.Bomb;
@@ -441,34 +442,36 @@ public final class GameWorld {
     public WorldSnapshot snapshot() {
         lock.lock();
         try {
-            char[][] symbols = new char[currentMap.getHeight()][currentMap.getWidth()];
-            currentMap.forEachTile(tile -> writeSymbol(symbols, tile.getPosition(), tile.getSymbol()));
+            char[][] terrain = new char[currentMap.getHeight()][currentMap.getWidth()];
+            currentMap.forEachTile(tile -> writeSymbol(terrain, tile.getPosition(), tile.getSymbol()));
+            List<SpriteView> sprites = new ArrayList<>();
 
             for (PowerUp powerUp : powerUps) {
-                writeSymbol(symbols, powerUp.getPosition(), powerUp.getSymbol());
+                sprites.add(new SpriteView(powerUp.getSymbol(), powerUp.getPosition()));
             }
             for (Bomb bomb : bombs) {
-                writeSymbol(symbols, bomb.getPosition(), bomb.getSymbol());
+                sprites.add(new SpriteView(bomb.getSymbol(), bomb.getPosition()));
             }
             for (NormalEnemy enemy : enemies) {
-                writeSymbol(symbols, enemy.getPosition(), enemy.getSymbol());
+                char symbol = enemy instanceof ChaseEnemy ? 'C' : enemy.getSymbol();
+                sprites.add(new SpriteView(symbol, enemy.getPosition()));
             }
             if (boss != null) {
-                writeSymbol(symbols, boss.getPosition(), boss.getSymbol());
+                sprites.add(new SpriteView(boss.getSymbol(), boss.getPosition()));
             }
             for (Explosion explosion : explosions) {
                 for (Position position : explosion.getAffectedTiles()) {
-                    writeSymbol(symbols, position, explosion.getSymbol());
+                    sprites.add(new SpriteView(explosion.getSymbol(), position));
                 }
             }
 
             Position playerPosition = player.isAlive() ? player.getPosition() : null;
             int bombCapacity = player.getBombCapacity();
             return new WorldSnapshot(
-                symbols, copyBossEffects(), playerPosition, player.getLives(),
+                terrain, List.copyOf(sprites), copyBossEffects(), playerPosition, player.getLives(),
                 scoreManager.getScore(), timer.getRemainingSeconds(),
                 player.getSelectedBombType(), bombCapacity - player.getActiveBombs(),
-                bombCapacity, boss == null ? 0 : boss.getHealth(),
+                bombCapacity, enemies.size(), boss == null ? 0 : boss.getHealth(),
                 boss != null && boss.isVulnerable(), message
             );
         } finally {
