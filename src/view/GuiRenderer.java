@@ -7,31 +7,39 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.InputMap;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import core.GameManager;
 import core.GameState;
 import core.GameWorld;
+import core.command.MoveCommand;
 import exception.InvalidMapException;
 import model.entity.Player;
-import model.map.GameMap;
-import model.tile.Tile;
-import util.Position;
+import util.Direction;
 
 public final class GuiRenderer extends JPanel {
 
     private static final String MAP_PATH = "config/blue_resort.txt";
+    private static final int BOARD_REFRESH_MILLIS = 33;
     private static final Color BACKGROUND = new Color(0xE8F3F3);
     private static final Color TEXT = new Color(0x173744);
 
     private final GameManager gameManager;
     private final Runnable onExit;
+    private Timer boardTimer;
 
     public GuiRenderer(GameManager gameManager, Runnable onExit) {
         super(new BorderLayout(0, 16));
@@ -41,10 +49,32 @@ public final class GuiRenderer extends JPanel {
         setBackground(BACKGROUND);
         setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
         setPreferredSize(new Dimension(660, 560));
+        bindMovementKeys();
         render();
     }
 
+    private void bindMovementKeys() {
+        // Tombol gerak tetep kebaca walaupun fokusnya lagi di tombol Main Menu.
+        InputMap movementKeys = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        for (Direction direction : Direction.values()) {
+            String key = direction.name();
+            movementKeys.put(KeyStroke.getKeyStroke(key), key);
+            getActionMap().put(key, new AbstractAction() {
+                @Override
+                public void actionPerformed(ActionEvent event) {
+                    gameManager.enqueueCommand(new MoveCommand(direction));
+                }
+            });
+        }
+
+        movementKeys.put(KeyStroke.getKeyStroke("W"), Direction.UP.name());
+        movementKeys.put(KeyStroke.getKeyStroke("A"), Direction.LEFT.name());
+        movementKeys.put(KeyStroke.getKeyStroke("S"), Direction.DOWN.name());
+        movementKeys.put(KeyStroke.getKeyStroke("D"), Direction.RIGHT.name());
+    }
+
     private void render() {
+        stopBoardTimer();
         removeAll();
         if (gameManager.getState() == GameState.MENU) {
             showMenu();
@@ -54,6 +84,19 @@ public final class GuiRenderer extends JPanel {
 
         revalidate();
         repaint();
+    }
+
+    private void stopBoardTimer() {
+        if (boardTimer != null) {
+            boardTimer.stop();
+            boardTimer = null;
+        }
+    }
+
+    @Override
+    public void removeNotify() {
+        stopBoardTimer();
+        super.removeNotify();
     }
 
     private void showMenu() {
@@ -136,13 +179,24 @@ public final class GuiRenderer extends JPanel {
         add(header, BorderLayout.NORTH);
 
 
-        // gamemap ditampilkan di bawah header, dengan setiap tile diwakili oleh JLabel yang menampilkan simbol tile.
-        GameMap map = world.getMap();
-        JPanel board = new JPanel(new GridLayout(map.getHeight(), map.getWidth(), 2, 2));
+        char[][] displayedSymbols = world.copyMapSymbols();
+        int height = displayedSymbols.length;
+        int width = displayedSymbols[0].length;
+        JLabel[][] cells = new JLabel[height][width];
+        JPanel board = new JPanel(new GridLayout(height, width, 2, 2));
         board.setBackground(BACKGROUND);
 
-        // Grid map dibaca per baris, sesuai urutan pengisian GridLayout.
-        map.forEachTile(tile -> board.add(createCell(tile, player)));
+        for (int row = 0; row < height; row++) {
+            for (int col = 0; col < width; col++) {
+                JLabel cell = new JLabel("", SwingConstants.CENTER);
+                cell.setOpaque(true);
+                cell.setForeground(TEXT);
+                cell.setFont(cell.getFont().deriveFont(Font.BOLD, 15f));
+                updateCell(cell, displayedSymbols[row][col]);
+                cells[row][col] = cell;
+                board.add(cell);
+            }
+        }
         add(board, BorderLayout.CENTER);
 
 
@@ -152,31 +206,42 @@ public final class GuiRenderer extends JPanel {
             gameManager.backToMenu();
             render();
         });
-        add(buttonRow(menuButton, FlowLayout.LEADING), BorderLayout.SOUTH);
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.setOpaque(false);
+        footer.add(menuButton, BorderLayout.WEST);
+        JLabel controls = new JLabel("Arrow keys or WASD to move");
+        controls.setForeground(TEXT);
+        footer.add(controls, BorderLayout.EAST);
+        add(footer, BorderLayout.SOUTH);
         menuButton.requestFocusInWindow();
+
+        boardTimer = new Timer(BOARD_REFRESH_MILLIS, event -> {
+            char[][] nextSymbols = world.copyMapSymbols();
+            updateBoard(cells, displayedSymbols, nextSymbols);
+        });
+        boardTimer.start();
     }
 
-
-    // Membuat JLabel untuk setiap tile di map, dengan simbol tile ditampilkan di tengah JLabel.
-    private JLabel createCell(Tile tile, Player player) {
-        Position position = tile.getPosition();
-        char symbol = tile.getSymbol();
-
-        // Simbol player ditampilkan di atas tile tanpa mengubah isi map.
-        if (position.equals(player.getPosition())) {
-            symbol = player.getSymbol();
+    private void updateBoard(JLabel[][] cells, char[][] displayedSymbols, char[][] nextSymbols) {
+        // Cuma tile yang berubah yang digambar ulang, misalnya posisi player atau gate.
+        for (int row = 0; row < nextSymbols.length; row++) {
+            for (int col = 0; col < nextSymbols[row].length; col++) {
+                char nextSymbol = nextSymbols[row][col];
+                if (displayedSymbols[row][col] != nextSymbol) {
+                    updateCell(cells[row][col], nextSymbol);
+                    displayedSymbols[row][col] = nextSymbol;
+                }
+            }
         }
+    }
 
-        // Kalo simbol tile adalah '.' atau '#', teks di JLabel dikosongin supaya keliatan kayak tile kosong.
+    private void updateCell(JLabel cell, char symbol) {
+        // Lantai sama tembok cukup dibedain dari warnanya.
         String cellText = String.valueOf(symbol);
         if (symbol == '.' || symbol == '#') {
             cellText = "";
         }
-
-        JLabel cell = new JLabel(cellText, SwingConstants.CENTER);
-        cell.setOpaque(true);
-        cell.setForeground(TEXT);
-        cell.setFont(cell.getFont().deriveFont(Font.BOLD, 15f));
+        cell.setText(cellText);
 
         Color tileColor = switch (symbol) {
             case '#' -> new Color(0x244759);
@@ -202,8 +267,6 @@ public final class GuiRenderer extends JPanel {
         };
         cell.setToolTipText(tileName);
         cell.getAccessibleContext().setAccessibleName(tileName);
-
-        return cell;
     }
 
     private JPanel buttonRow(JButton button, int alignment) {

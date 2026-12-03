@@ -153,6 +153,8 @@ public class Player extends MovableEntity implements Damageable {
 
     // dipanggil GameWorld tiap player pindah tile (water tile = 0.5, tile lain = 1.0)
     public void setTerrainMultiplier(double multiplier) {
+        // Cooldown dari langkah tadi disesuaiin sama tile tempat player berdiri sekarang.
+        moveCooldown *= terrainMultiplier / multiplier;
         this.terrainMultiplier = multiplier;
     }
 

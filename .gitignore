@@ -26,5 +26,6 @@ Thumbs.db
 *.log
 *.tmp
 
-# images
+# images & documents
 *.png
+*.pdf
