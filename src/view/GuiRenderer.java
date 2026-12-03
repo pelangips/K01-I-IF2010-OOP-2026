@@ -363,7 +363,7 @@ public final class GuiRenderer extends JPanel {
         JPanel footer = new JPanel(new BorderLayout(0, 6));
         footer.setOpaque(false);
         if (soundtrack.isAvailable()) {
-            JLabel credit = label("Demo music: Gelato Beach — Super Mario Sunshine Original Soundtrack (Nintendo)", 12f, false);
+            JLabel credit = label("Demo music: Gelato Beach from Super Mario Sunshine Original Soundtrack (Nintendo)", 12f, false);
             credit.setHorizontalAlignment(SwingConstants.CENTER);
             footer.add(credit, BorderLayout.NORTH);
         }
