@@ -46,8 +46,11 @@ public class ExplosionHandler {
 
             // block yg hancur + kemungkinan drop power-up
             for (var pos : explosion.getDestroyedBlocks()) {
+                boolean canDropPowerUp = map.canDropPowerUpAt(pos);
                 map.destroyBlock(pos);
-                spawner.rollDrop(pos).ifPresent(newPowerUps::add);
+                if (canDropPowerUp) {
+                    spawner.rollDrop(pos).ifPresent(newPowerUps::add);
+                }
             }
 
             // chain reaction: bom lain yg kena ledakan ini langsung kepicu

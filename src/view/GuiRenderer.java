@@ -25,10 +25,16 @@ import javax.swing.Timer;
 import core.GameManager;
 import core.GameState;
 import core.GameWorld;
+import core.WorldSnapshot;
+import core.command.Command;
+import core.command.DetonateCommand;
 import core.command.MoveCommand;
+import core.command.PlaceBombCommand;
+import core.command.SelectBombCommand;
 import exception.InvalidMapException;
-import model.entity.Player;
+import model.bomb.BombType;
 import util.Direction;
+import util.Position;
 
 public final class GuiRenderer extends JPanel {
 
@@ -40,6 +46,7 @@ public final class GuiRenderer extends JPanel {
     private final GameManager gameManager;
     private final Runnable onExit;
     private Timer boardTimer;
+    private WorldSnapshot displayedWorld;
 
     public GuiRenderer(GameManager gameManager, Runnable onExit) {
         super(new BorderLayout(0, 16));
@@ -49,32 +56,43 @@ public final class GuiRenderer extends JPanel {
         setBackground(BACKGROUND);
         setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
         setPreferredSize(new Dimension(660, 560));
-        bindMovementKeys();
+        bindGameKeys();
         render();
     }
 
-    private void bindMovementKeys() {
+    private void bindGameKeys() {
         // Tombol gerak tetep kebaca walaupun fokusnya lagi di tombol Main Menu.
         InputMap movementKeys = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
         for (Direction direction : Direction.values()) {
-            String key = direction.name();
-            movementKeys.put(KeyStroke.getKeyStroke(key), key);
-            getActionMap().put(key, new AbstractAction() {
-                @Override
-                public void actionPerformed(ActionEvent event) {
-                    gameManager.enqueueCommand(new MoveCommand(direction));
-                }
-            });
+            bindCommand(direction.name(), new MoveCommand(direction));
         }
 
         movementKeys.put(KeyStroke.getKeyStroke("W"), Direction.UP.name());
         movementKeys.put(KeyStroke.getKeyStroke("A"), Direction.LEFT.name());
         movementKeys.put(KeyStroke.getKeyStroke("S"), Direction.DOWN.name());
         movementKeys.put(KeyStroke.getKeyStroke("D"), Direction.RIGHT.name());
+
+        bindCommand("B", new PlaceBombCommand());
+        bindCommand("1", new SelectBombCommand(BombType.NORMAL));
+        bindCommand("2", new SelectBombCommand(BombType.PUMPED));
+        bindCommand("3", new SelectBombCommand(BombType.REMOTE));
+        bindCommand("Q", new DetonateCommand());
+    }
+
+    private void bindCommand(String key, Command command) {
+        InputMap inputMap = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        inputMap.put(KeyStroke.getKeyStroke(key), key);
+        getActionMap().put(key, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                gameManager.enqueueCommand(command);
+            }
+        });
     }
 
     private void render() {
         stopBoardTimer();
+        displayedWorld = null;
         removeAll();
         if (gameManager.getState() == GameState.MENU) {
             showMenu();
@@ -162,26 +180,20 @@ public final class GuiRenderer extends JPanel {
         header.add(title, BorderLayout.NORTH);
 
 
-        // Status pemain ditampilkan di bawah judul map.
-        Player player = world.getPlayer();
-        int remainingSeconds = world.getRemainingSeconds();
-        int minutes = remainingSeconds / 60;
-        int seconds = remainingSeconds % 60;
-        String statusText = String.format(
-            "Lives %d    Score %d    Time %d:%02d",
-            player.getLives(), world.getScore(), minutes, seconds
-        );
-
-        // Label statusText diatur supaya teksnya berwarna sesuai tema, dan ditambahkan ke header di bawah judul map.
-        JLabel hud = new JLabel(statusText);
+        displayedWorld = world.snapshot();
+        JLabel hud = new JLabel();
         hud.setForeground(TEXT);
-        header.add(hud, BorderLayout.SOUTH);
+        header.add(hud, BorderLayout.CENTER);
+
+        JLabel message = new JLabel();
+        message.setForeground(TEXT);
+        header.add(message, BorderLayout.SOUTH);
+        updateHud(hud, message, displayedWorld);
         add(header, BorderLayout.NORTH);
 
-
-        char[][] displayedSymbols = world.copyMapSymbols();
-        int height = displayedSymbols.length;
-        int width = displayedSymbols[0].length;
+        char[][] symbols = displayedWorld.mapSymbols();
+        int height = symbols.length;
+        int width = symbols[0].length;
         JLabel[][] cells = new JLabel[height][width];
         JPanel board = new JPanel(new GridLayout(height, width, 2, 2));
         board.setBackground(BACKGROUND);
@@ -192,7 +204,8 @@ public final class GuiRenderer extends JPanel {
                 cell.setOpaque(true);
                 cell.setForeground(TEXT);
                 cell.setFont(cell.getFont().deriveFont(Font.BOLD, 15f));
-                updateCell(cell, displayedSymbols[row][col]);
+                boolean hasPlayer = playerAt(displayedWorld.playerPosition(), row, col);
+                updateCell(cell, symbols[row][col], hasPlayer);
                 cells[row][col] = cell;
                 board.add(cell);
             }
@@ -209,49 +222,73 @@ public final class GuiRenderer extends JPanel {
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
         footer.add(menuButton, BorderLayout.WEST);
-        JLabel controls = new JLabel("Arrow keys or WASD to move");
+        JLabel controls = new JLabel("Arrows/WASD: move   B: place   1/2/3: select   Q: detonate");
         controls.setForeground(TEXT);
         footer.add(controls, BorderLayout.EAST);
         add(footer, BorderLayout.SOUTH);
         menuButton.requestFocusInWindow();
 
         boardTimer = new Timer(BOARD_REFRESH_MILLIS, event -> {
-            char[][] nextSymbols = world.copyMapSymbols();
-            updateBoard(cells, displayedSymbols, nextSymbols);
+            WorldSnapshot nextWorld = world.snapshot();
+            updateBoard(cells, nextWorld);
+            updateHud(hud, message, nextWorld);
+            displayedWorld = nextWorld;
         });
         boardTimer.start();
     }
 
-    private void updateBoard(JLabel[][] cells, char[][] displayedSymbols, char[][] nextSymbols) {
-        // Cuma tile yang berubah yang digambar ulang, misalnya posisi player atau gate.
+    private void updateHud(JLabel hud, JLabel message, WorldSnapshot world) {
+        int minutes = world.remainingSeconds() / 60;
+        int seconds = world.remainingSeconds() % 60;
+        String statusText = String.format(
+            "Lives %d    Score %d    Time %d:%02d    Bomb %s (%d/%d)",
+            world.lives(), world.score(), minutes, seconds,
+            world.selectedBombType(), world.availableBombs(), world.bombCapacity()
+        );
+        hud.setText(statusText);
+        message.setText(world.message().isEmpty() ? " " : world.message());
+    }
+
+    private void updateBoard(JLabel[][] cells, WorldSnapshot nextWorld) {
+        char[][] displayedSymbols = displayedWorld.mapSymbols();
+        char[][] nextSymbols = nextWorld.mapSymbols();
+
+        // Gambar ulang kalau isi tile berubah atau player pindah dari/ke tile itu.
         for (int row = 0; row < nextSymbols.length; row++) {
             for (int col = 0; col < nextSymbols[row].length; col++) {
                 char nextSymbol = nextSymbols[row][col];
-                if (displayedSymbols[row][col] != nextSymbol) {
-                    updateCell(cells[row][col], nextSymbol);
-                    displayedSymbols[row][col] = nextSymbol;
+                boolean hadPlayer = playerAt(displayedWorld.playerPosition(), row, col);
+                boolean hasPlayer = playerAt(nextWorld.playerPosition(), row, col);
+                if (displayedSymbols[row][col] != nextSymbol || hadPlayer != hasPlayer) {
+                    updateCell(cells[row][col], nextSymbol, hasPlayer);
                 }
             }
         }
     }
 
-    private void updateCell(JLabel cell, char symbol) {
+    private boolean playerAt(Position position, int row, int col) {
+        return position != null && position.row() == row + 1 && position.col() == col + 1;
+    }
+
+    private void updateCell(JLabel cell, char symbol, boolean hasPlayer) {
         // Lantai sama tembok cukup dibedain dari warnanya.
         String cellText = String.valueOf(symbol);
         if (symbol == '.' || symbol == '#') {
             cellText = "";
         }
-        cell.setText(cellText);
-
         Color tileColor = switch (symbol) {
             case '#' -> new Color(0x244759);
             case 'W' -> new Color(0x9BD8E8);
             case 'D', 'R' -> new Color(0xDBC0A0);
             case 'G', 'g', 'S' -> new Color(0xF3D878);
-            case 'P', 'X' -> new Color(0xA2DFB7);
+            case 'X' -> new Color(0xA2DFB7);
+            case 'o' -> new Color(0xC6CFEA);
+            case 'O' -> new Color(0xE9B8A6);
+            case 'r' -> new Color(0xC8B4E2);
+            case '*' -> new Color(0xFFC785);
+            case 'b', 'f', 's', 'd', 'h' -> new Color(0xB7E2AE);
             default -> new Color(0xF9FCFC);
         };
-        cell.setBackground(tileColor);
 
         String tileName = switch (symbol) {
             case '#' -> "Wall";
@@ -261,10 +298,34 @@ public final class GuiRenderer extends JPanel {
             case 'G' -> "Closed gate";
             case 'g' -> "Open gate";
             case 'S' -> "Switch";
-            case 'P' -> "Player";
             case 'X' -> "Exit";
+            case 'o' -> "Normal Bomb";
+            case 'O' -> "Pumped Bomb";
+            case 'r' -> "Remote Bomb";
+            case '*' -> "Explosion";
+            case 'b' -> "Bomb Up";
+            case 'f' -> "Fire Up";
+            case 's' -> "Speed Up";
+            case 'd' -> "Remote Detonator";
+            case 'h' -> "Heart";
             default -> "Floor";
         };
+
+        if (hasPlayer) {
+            // Simbol bom tetep kelihatan pas baru dipasang di bawah player.
+            if (symbol == 'o' || symbol == 'O' || symbol == 'r') {
+                cellText = "P " + symbol;
+            } else {
+                cellText = "P";
+                if (symbol != '*') {
+                    tileColor = new Color(0xA2DFB7);
+                }
+            }
+            tileName = "Player on " + tileName;
+        }
+
+        cell.setText(cellText);
+        cell.setBackground(tileColor);
         cell.setToolTipText(tileName);
         cell.getAccessibleContext().setAccessibleName(tileName);
     }
