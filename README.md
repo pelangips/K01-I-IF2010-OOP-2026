@@ -65,17 +65,18 @@ Pastikan terminal berada di direktori utama (*root*) repository, lalu jalankan p
 ## Daftar Fitur dan Status Pengerjaan
 
 ### Fitur Wajib
-- [ ] **F00** — Inisialisasi Permainan & Validasi Map
-- [ ] **F01** — Player (Pergerakan, Nyawa, Respawn, Interaksi Bomb)
-- [ ] **F02** — Bomb (Normal Bomb, Pumped Bomb, Remote Bomb)
-- [ ] **F03** — Explosion & Chain Reaction
-- [ ] **F04** — Block (Indestructible Block & Destructible Block)
-- [ ] **F05** — Enemy (Patrol Enemy, Chase Enemy, & Boss Leviathan)
-- [ ] **F06** — Power-Up (Bomb Up, Fire Up, Speed Up, Remote Detonator, Heart)
-- [ ] **F07** — Map Type B: Blue Resort (Water Tile, Switch, Gate)
+- [x] **F00** — Inisialisasi Permainan & Validasi Map
+- [x] **F01** — Player (Pergerakan, Nyawa, Respawn, Interaksi Bomb)
+- [x] **F02** — Bomb (Normal Bomb, Pumped Bomb, Remote Bomb)
+- [x] **F03** — Explosion & Chain Reaction
+- [x] **F04** — Block (Indestructible Block & Destructible Block)
+- [x] **F05** — Enemy (Patrol Enemy, Chase Enemy, & Boss Leviathan)
+- [x] **F06** — Power-Up (Bomb Up, Fire Up, Speed Up, Remote Detonator, Heart)
+- [x] **F07** — Map Type B: Blue Resort (Water Tile, Switch, Gate)
 - [x] **F08** — Score & Perhitungan Bonus Akhir
 - [x] **F09** — Game Flow (Main Menu, Game Loop Paralel, Pause, Game Over)
 
 ### Fitur Bonus
-- [ ] **B01** — Graphical User Interface (GUI)
-- [ ] **B05** — Implementasi Design Pattern (Singleton, Strategy, Observer, Factory, Command, State)
+- [x] **B01** — Graphical User Interface (GUI)
+- [ ] **B03** — Map Maker
+- [x] **B05** — Implementasi Design Pattern (Singleton, Strategy, Observer, Factory, Command, State)
