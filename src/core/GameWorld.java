@@ -85,11 +85,22 @@ public final class GameWorld {
             boss = new Leviathan(bossSpawn);
         }
 
+        loadPlacedPowerUps();
+
         PowerUpSpawner powerUpSpawner = new PowerUpSpawner();
         reserveRemoteDetonator(powerUpSpawner);
         this.explosionHandler = new ExplosionHandler(map, powerUpSpawner);
     }
 
+    private void loadPlacedPowerUps() {
+
+        currentMap.getPowerUpSpawns().forEach(
+            (position, type) -> {
+                powerUps.add(new PowerUp(position, type));
+            }
+        );
+    }
+    
     private void createEnemies() {
         for (Position spawn : currentMap.getEnemySpawns()) {
             List<Position> route = findPatrolRoute(spawn);

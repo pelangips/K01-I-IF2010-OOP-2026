@@ -19,24 +19,41 @@ public final class TileFactory {
         // Utility class: no instances needed.
     }
 
-    public static Tile fromSymbol(char symbol, Position position) throws InvalidMapException {
+    public static Tile fromSymbol(
+            char symbol,
+            Position position) throws InvalidMapException {
 
         return switch (symbol) {
+
+            // Blocks
             case '#' -> new IndestructibleBlock(position);
             case 'D' -> new DestructibleBlock(position);
             case 'R' -> new ReinforcedBlock(position);
 
+            // Ordinary tiles
             case '.' -> new FloorTile(position);
             case 'X' -> new ExitTile(position);
             case 'W' -> new WaterTile(position);
             case 'S' -> new SwitchTile(position);
 
-            case 'G' -> new GateTile(position, GateState.CLOSED);
-            case 'g' -> new GateTile(position, GateState.OPEN);
+            // Gates
+            case 'G' -> new GateTile(
+                position,
+                GateState.CLOSED
+            );
 
-            // Spawn markers are recorded by MapLoader.
-            // Their underlying tile is FloorTile.
+            case 'g' -> new GateTile(
+                position,
+                GateState.OPEN
+            );
+
+            // Spawn markers
             case 'P', 'E', 'B' -> new FloorTile(position);
+
+            // Power-Up markers.
+            // Power-Up is metadata, not a separate Tile.
+            case '+', 'f', 's', 'r', 'h' ->
+                new FloorTile(position);
 
             default -> throw new InvalidMapException(
                 "Unknown map symbol '" + symbol

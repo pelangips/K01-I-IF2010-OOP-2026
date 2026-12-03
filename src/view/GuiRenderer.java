@@ -19,6 +19,7 @@ import java.awt.image.BufferedImage;
 import java.beans.PropertyChangeListener;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import model.map.MapEditor;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -56,7 +57,7 @@ public final class GuiRenderer extends JPanel {
 
     private final GameManager gameManager;
     private final Runnable onExit;
-    private final GameAudio audio = new GameAudio();
+    private final GameAudio gameAudio = new GameAudio();
     private final Map<Integer, Direction> heldKeys = new LinkedHashMap<>();
     private final KeyEventDispatcher movementRelease = event -> {
         if (event.getID() == KeyEvent.KEY_RELEASED) {
@@ -225,7 +226,7 @@ public final class GuiRenderer extends JPanel {
         KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
         focus.addKeyEventDispatcher(movementRelease);
         focus.addPropertyChangeListener("focusedWindow", windowFocus);
-        audio.start();
+        gameAudio.start();
     }
 
     @Override
@@ -235,28 +236,89 @@ public final class GuiRenderer extends JPanel {
         focus.removePropertyChangeListener("focusedWindow", windowFocus);
         clearMovement();
         stopBoardTimer();
-        audio.stop();
+        gameAudio.stop();
         super.removeNotify();
     }
 
+    
     private void showMenu() {
+
         GameButton startButton = new GameButton("Start Game", UiTheme.GREEN);
+
         startButton.addActionListener(event -> startGame());
 
+        GameButton mapMakerButton = new GameButton("Map Maker", UiTheme.ORANGE);
+
+        mapMakerButton.addActionListener(event -> showMapMaker());
+
         GameButton helpButton = new GameButton("How to Play", UiTheme.BLUE);
+
         helpButton.addActionListener(event -> showHowToPlay());
 
         GameButton exitButton = new GameButton("Exit", UiTheme.RED);
+
         exitButton.addActionListener(event -> onExit.run());
 
         JLabel feedback = label(" ", 13f, true);
+
         feedback.setHorizontalAlignment(SwingConstants.CENTER);
+
         feedback.setBackground(UiTheme.CREAM);
+
         feedback.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
-        bindMenuKeys(feedback, startButton, helpButton, exitButton);
-        add(new MenuPanel(feedback, startButton, helpButton, exitButton), BorderLayout.CENTER);
+
+        bindMenuKeys(
+            feedback,
+            startButton,
+            mapMakerButton,
+            helpButton,
+            exitButton
+        );
+
+        add(
+            new MenuPanel(
+                feedback,
+                startButton,
+                mapMakerButton,
+                helpButton,
+                exitButton
+            ),
+            BorderLayout.CENTER
+        );
+
         SwingUtilities.invokeLater(startButton::requestFocusInWindow);
     }
+
+    private void showMapMaker() {
+
+        stopBoardTimer();
+        clearMovement();
+        removeAll();
+
+        shadeBackdrop = true;
+
+        MapEditor editor = new MapEditor();
+
+        MapMakerPanel mapMakerPanel =
+            new MapMakerPanel(
+                editor,
+
+                // Kembali ke Main Menu.
+                () -> render(),
+
+                // Memulai permainan dengan custom map.
+                this::startGameFromMap
+            );
+
+        add(
+            mapMakerPanel,
+            BorderLayout.CENTER
+        );
+
+        revalidate();
+        repaint();
+    }
+
 
     private void bindMenuKeys(JLabel feedback, JButton... options) {
         for (int index = 0; index < options.length; index++) {
@@ -362,7 +424,7 @@ public final class GuiRenderer extends JPanel {
         help.add(instructions, BorderLayout.CENTER);
         JPanel footer = new JPanel(new BorderLayout(0, 6));
         footer.setOpaque(false);
-        if (audio.hasDemoMusic()) {
+        if (gameAudio.hasDemoMusic()) {
             JLabel credit = label("Demo music: Gelato Beach from Super Mario Sunshine Original Soundtrack (Nintendo)", 12f, false);
             credit.setHorizontalAlignment(SwingConstants.CENTER);
             footer.add(credit, BorderLayout.NORTH);
@@ -435,11 +497,28 @@ public final class GuiRenderer extends JPanel {
     }
 
     private void startGame() {
+        startGame(MAP_PATH);
+    }
+
+    /**
+     * Starts a saved custom map from the Map Maker screen.
+     * Callers may invoke this from any thread; Swing rendering is moved
+     * onto the Event Dispatch Thread.
+     */
+    public void startGameFromMap(String mapPath) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> startGameFromMap(mapPath));
+            return;
+        }
+        startGame(mapPath);
+    }
+
+    private void startGame(String mapPath) {
         try {
-            gameManager.startGame(MAP_PATH);
+            gameManager.startGame(mapPath);
             render();
         } catch (InvalidMapException exception) {
-            showMapError("Cannot start Blue Resort", exception);
+            showMapError("Cannot start selected map", exception);
         }
     }
 
@@ -449,7 +528,7 @@ public final class GuiRenderer extends JPanel {
 
     private void showWorld(GameWorld world) {
         WorldSnapshot snapshot = world.snapshot();
-        audio.resetEvents(snapshot.soundEvents());
+        gameAudio.resetEvents(snapshot.soundEvents());
         SpriteBoard board = new SpriteBoard(snapshot);
         add(board, BorderLayout.CENTER);
 
@@ -487,15 +566,13 @@ public final class GuiRenderer extends JPanel {
 
         updateStatus(snapshot, message);
         boardTimer = new Timer(BOARD_REFRESH_MILLIS, event -> {
-            GameState state = gameManager.getState();
-            WorldSnapshot next = world.snapshot();
-            // Putar efek dari frame terakhir sebelum pindah ke layar hasil.
-            audio.playEffects(next.soundEvents());
-            if (state != GameState.PLAYING) {
+            if (gameManager.getState() != GameState.PLAYING) {
                 render();
                 return;
             }
 
+            WorldSnapshot next = world.snapshot();
+            gameAudio.playEffects(next.soundEvents());
             board.updateWorld(next);
             hud.updateWorld(next);
             updateStatus(next, message);

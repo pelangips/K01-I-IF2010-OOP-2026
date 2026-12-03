@@ -1,18 +1,21 @@
 package model.map;
 
 import exception.InvalidMapException;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import model.powerup.PowerUpType;
 import model.tile.Tile;
 import util.Position;
 
 public class MapLoader {
 
-    public GameMap load(String filePath) throws InvalidMapException {
+    public GameMap load(String filePath)
+            throws InvalidMapException {
 
         if (filePath == null || filePath.isBlank()) {
             throw new InvalidMapException(
@@ -27,6 +30,7 @@ public class MapLoader {
                 Path.of(filePath),
                 StandardCharsets.UTF_8
             );
+
         } catch (IOException | RuntimeException e) {
             throw new InvalidMapException(
                 "Failed to read map file: " + e.getMessage()
@@ -41,7 +45,10 @@ public class MapLoader {
 
         // Remove UTF-8 BOM if present.
         if (lines.get(0).startsWith("\uFEFF")) {
-            lines.set(0, lines.get(0).substring(1));
+            lines.set(
+                0,
+                lines.get(0).substring(1)
+            );
         }
 
         int height = lines.size();
@@ -69,9 +76,13 @@ public class MapLoader {
             for (int col = 0; col < width; col++) {
 
                 char symbol = line.charAt(col);
-                Position position = new Position(row + 1, col + 1);
 
-                // Record spawn and exit positions.
+                Position position = new Position(
+                    row + 1,
+                    col + 1
+                );
+
+                // Record spawn and exit metadata.
                 switch (symbol) {
 
                     case 'P' -> {
@@ -80,6 +91,7 @@ public class MapLoader {
                                 "Multiple Player spawns found."
                             );
                         }
+
                         map.setPlayerSpawn(position);
                     }
 
@@ -91,6 +103,7 @@ public class MapLoader {
                                 "Multiple Boss spawns found."
                             );
                         }
+
                         map.setBossSpawn(position);
                     }
 
@@ -100,21 +113,33 @@ public class MapLoader {
                                 "Multiple Exit tiles found."
                             );
                         }
+
                         map.setExit(position);
                     }
 
                     default -> {
-                        // No spawn metadata to record.
+                        // No spawn metadata.
                     }
                 }
 
-                // Create the actual tile.
+                // Create the underlying tile.
                 Tile tile = TileFactory.fromSymbol(
                     symbol,
                     position
                 );
 
                 map.setTile(position, tile);
+
+                // Record Power-Up metadata.
+                PowerUpType powerUpType =
+                    getPowerUpType(symbol);
+
+                if (powerUpType != null) {
+                    map.addPowerUpSpawn(
+                        position,
+                        powerUpType
+                    );
+                }
             }
         }
 
@@ -122,5 +147,22 @@ public class MapLoader {
         map.connectSwitchesAndGates();
 
         return map;
+    }
+
+    /**
+     * Converts map symbols into PowerUpType.
+     * Returns null if the symbol is not a Power-Up.
+     */
+    private PowerUpType getPowerUpType(char symbol) {
+
+        return switch (symbol) {
+            case '+' -> PowerUpType.BOMB_UP;
+            case 'f' -> PowerUpType.FIRE_UP;
+            case 's' -> PowerUpType.SPEED_UP;
+            case 'r' -> PowerUpType.REMOTE_DETONATOR;
+            case 'h' -> PowerUpType.HEART;
+
+            default -> null;
+        };
     }
 }

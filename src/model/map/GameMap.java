@@ -5,7 +5,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
+import model.powerup.PowerUpType;
 import model.block.Block;
 import model.block.DestructibleBlock;
 import model.block.ReinforcedBlock;
@@ -29,14 +32,15 @@ public class GameMap implements ExplosionMap {
     private Position bossSpawn;
     private Position exit;
 
+    // Lokasi Power-Up yang ditentukan dalam konfigurasi map.
+    private final Map<Position, PowerUpType> powerUpSpawns = new LinkedHashMap<>();
+
     private final List<GateTile> gates = new ArrayList<>();
     private final List<SwitchTile> switches = new ArrayList<>();
 
     public GameMap(int width, int height) {
         if (width <= 0 || height <= 0) {
-            throw new IllegalArgumentException(
-                "Map dimensions must be positive."
-            );
+            throw new IllegalArgumentException("Map dimensions must be positive.");
         }
 
         this.width = width;
@@ -51,6 +55,9 @@ public class GameMap implements ExplosionMap {
     public void setTile(Position position, Tile tile) {
         if (tile == null) {
             throw new IllegalArgumentException("Tile cannot be null.");
+        }
+        if (powerUpSpawns.containsKey(position) && !(tile instanceof FloorTile)) {
+            throw new IllegalArgumentException("Remove the Power-Up before replacing its FloorTile.");
         }
 
         if (!position.equals(tile.getPosition())) {
@@ -112,6 +119,10 @@ public class GameMap implements ExplosionMap {
         enemySpawns.add(position);
     }
 
+    public boolean removeEnemySpawn(Position position) {
+        return enemySpawns.remove(position);
+    }
+
     public Position getBossSpawn() {
         return bossSpawn;
     }
@@ -126,6 +137,41 @@ public class GameMap implements ExplosionMap {
 
     public void setExit(Position position) {
         this.exit = position;
+    }
+
+    // Mengambil seluruh lokasi Power-Up.
+    public Map<Position, PowerUpType> getPowerUpSpawns() {
+        return Collections.unmodifiableMap(powerUpSpawns);
+    }
+
+    // Menambahkan Power-Up pada posisi tertentu.
+    public void addPowerUpSpawn(Position position, PowerUpType type) {
+        if (position == null) {
+            throw new IllegalArgumentException("Power-Up position cannot be null.");
+        }
+
+        if (!isInside(position)) {
+            throw new IllegalArgumentException("Power-Up position is outside the map.");
+        }
+
+        if (type == null) {
+            throw new IllegalArgumentException("Power-Up type cannot be null.");
+        }
+
+        if (!(getTile(position) instanceof FloorTile)) {
+            throw new IllegalArgumentException("Power-Up must be placed on a FloorTile.");
+        }
+
+        if (position.equals(playerSpawn) || position.equals(bossSpawn) || position.equals(exit) || enemySpawns.contains(position)) {
+            throw new IllegalArgumentException("Power-Up cannot overlap with a spawn or exit position.");
+        }
+
+        powerUpSpawns.put(position, type);
+    }
+
+    // Menghapus Power-Up dari posisi tertentu.
+    public void removePowerUpSpawn(Position position) {
+        powerUpSpawns.remove(position);
     }
 
     public List<GateTile> getGates() {

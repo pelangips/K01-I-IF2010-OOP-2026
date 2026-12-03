@@ -1,12 +1,16 @@
 package model.map;
 
 import exception.InvalidMapException;
+
 import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 
 import model.block.Block;
+import model.powerup.PowerUpType;
+import model.tile.FloorTile;
 import model.tile.GateTile;
 import model.tile.SwitchTile;
 import model.tile.Tile;
@@ -28,6 +32,7 @@ public class MapValidator {
         checkSize(map);
         checkTiles(map);
         checkSpawnCounts(map);
+        checkPowerUps(map);
         checkReachability(map);
     }
 
@@ -89,7 +94,7 @@ public class MapValidator {
         Set<Position> spawnPositions = new HashSet<>();
 
         addSpawn(spawnPositions, map.getPlayerSpawn(), "Player");
-        
+
         for (Position enemy : map.getEnemySpawns()) {
             addSpawn(spawnPositions, enemy, "Enemy");
         }
@@ -130,6 +135,61 @@ public class MapValidator {
             throw new InvalidMapException(
                 "Overlapping spawn positions: " + position
             );
+        }
+    }
+
+    /**
+     * Validates every Power-Up position and type.
+     */
+    private void checkPowerUps(GameMap map)
+            throws InvalidMapException {
+
+        Set<Position> occupiedPositions = new HashSet<>();
+
+        occupiedPositions.add(map.getPlayerSpawn());
+        occupiedPositions.add(map.getBossSpawn());
+        occupiedPositions.add(map.getExit());
+        occupiedPositions.addAll(map.getEnemySpawns());
+
+        for (Map.Entry<Position, PowerUpType> entry
+                : map.getPowerUpSpawns().entrySet()) {
+
+            Position position = entry.getKey();
+            PowerUpType type = entry.getValue();
+
+            if (position == null) {
+                throw new InvalidMapException(
+                    "Power-Up position cannot be null."
+                );
+            }
+
+            if (!map.isInside(position)) {
+                throw new InvalidMapException(
+                    "Power-Up outside map: " + position
+                );
+            }
+
+            if (type == null) {
+                throw new InvalidMapException(
+                    "Power-Up type cannot be null at " + position
+                );
+            }
+
+            if (occupiedPositions.contains(position)) {
+                throw new InvalidMapException(
+                    "Power-Up overlaps with a spawn or exit at "
+                    + position
+                );
+            }
+
+            Tile tile = map.getTile(position);
+
+            if (!(tile instanceof FloorTile)) {
+                throw new InvalidMapException(
+                    "Power-Up must be placed on a FloorTile: "
+                    + position
+                );
+            }
         }
     }
 
