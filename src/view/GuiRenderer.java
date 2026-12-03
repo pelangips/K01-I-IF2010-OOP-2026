@@ -56,7 +56,7 @@ public final class GuiRenderer extends JPanel {
 
     private final GameManager gameManager;
     private final Runnable onExit;
-    private final GameAudio audio = new GameAudio();
+    private final Soundtrack soundtrack = new Soundtrack();
     private final Map<Integer, Direction> heldKeys = new LinkedHashMap<>();
     private final KeyEventDispatcher movementRelease = event -> {
         if (event.getID() == KeyEvent.KEY_RELEASED) {
@@ -225,7 +225,7 @@ public final class GuiRenderer extends JPanel {
         KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
         focus.addKeyEventDispatcher(movementRelease);
         focus.addPropertyChangeListener("focusedWindow", windowFocus);
-        audio.start();
+        soundtrack.start();
     }
 
     @Override
@@ -235,7 +235,7 @@ public final class GuiRenderer extends JPanel {
         focus.removePropertyChangeListener("focusedWindow", windowFocus);
         clearMovement();
         stopBoardTimer();
-        audio.stop();
+        soundtrack.stop();
         super.removeNotify();
     }
 
@@ -362,7 +362,7 @@ public final class GuiRenderer extends JPanel {
         help.add(instructions, BorderLayout.CENTER);
         JPanel footer = new JPanel(new BorderLayout(0, 6));
         footer.setOpaque(false);
-        if (audio.hasDemoMusic()) {
+        if (soundtrack.isAvailable()) {
             JLabel credit = label("Demo music: Gelato Beach from Super Mario Sunshine Original Soundtrack (Nintendo)", 12f, false);
             credit.setHorizontalAlignment(SwingConstants.CENTER);
             footer.add(credit, BorderLayout.NORTH);
@@ -435,11 +435,28 @@ public final class GuiRenderer extends JPanel {
     }
 
     private void startGame() {
+        startGame(MAP_PATH);
+    }
+
+    /**
+     * Starts a saved custom map from the Map Maker screen.
+     * Callers may invoke this from any thread; Swing rendering is moved
+     * onto the Event Dispatch Thread.
+     */
+    public void startGameFromMap(String mapPath) {
+        if (!SwingUtilities.isEventDispatchThread()) {
+            SwingUtilities.invokeLater(() -> startGameFromMap(mapPath));
+            return;
+        }
+        startGame(mapPath);
+    }
+
+    private void startGame(String mapPath) {
         try {
-            gameManager.startGame(MAP_PATH);
+            gameManager.startGame(mapPath);
             render();
         } catch (InvalidMapException exception) {
-            showMapError("Cannot start Blue Resort", exception);
+            showMapError("Cannot start selected map", exception);
         }
     }
 
@@ -449,7 +466,6 @@ public final class GuiRenderer extends JPanel {
 
     private void showWorld(GameWorld world) {
         WorldSnapshot snapshot = world.snapshot();
-        audio.resetEvents(snapshot.soundEvents());
         SpriteBoard board = new SpriteBoard(snapshot);
         add(board, BorderLayout.CENTER);
 
@@ -487,15 +503,12 @@ public final class GuiRenderer extends JPanel {
 
         updateStatus(snapshot, message);
         boardTimer = new Timer(BOARD_REFRESH_MILLIS, event -> {
-            GameState state = gameManager.getState();
-            WorldSnapshot next = world.snapshot();
-            // Putar efek dari frame terakhir sebelum pindah ke layar hasil.
-            audio.playEffects(next.soundEvents());
-            if (state != GameState.PLAYING) {
+            if (gameManager.getState() != GameState.PLAYING) {
                 render();
                 return;
             }
 
+            WorldSnapshot next = world.snapshot();
             board.updateWorld(next);
             hud.updateWorld(next);
             updateStatus(next, message);
