@@ -454,7 +454,7 @@ public final class GameWorld {
             }
             for (NormalEnemy enemy : enemies) {
                 char symbol = enemy instanceof ChaseEnemy ? 'C' : enemy.getSymbol();
-                sprites.add(new SpriteView(symbol, enemy.getPosition()));
+                sprites.add(new SpriteView(symbol, enemy.getPosition(), enemy.getTileMotion()));
             }
             if (boss != null) {
                 sprites.add(new SpriteView(boss.getSymbol(), boss.getPosition()));
@@ -467,12 +467,15 @@ public final class GameWorld {
 
             Position playerPosition = player.isAlive() ? player.getPosition() : null;
             int bombCapacity = player.getBombCapacity();
+            List<SpriteView> projectiles = boss == null ? List.of() : boss.getActiveBubbles().stream()
+                .map(bubble -> new SpriteView(bubble.getSymbol(), bubble.getPosition(), bubble.getTileMotion()))
+                .toList();
             return new WorldSnapshot(
                 terrain, List.copyOf(sprites), copyBossEffects(), playerPosition, player.getLives(),
                 scoreManager.getScore(), timer.getRemainingSeconds(),
                 player.getSelectedBombType(), bombCapacity - player.getActiveBombs(),
                 bombCapacity, enemies.size(), boss == null ? 0 : boss.getHealth(),
-                boss != null && boss.isVulnerable(), message
+                boss != null && boss.isVulnerable(), message, player.getTileMotion(), projectiles
             );
         } finally {
             lock.unlock();

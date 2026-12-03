@@ -4,6 +4,7 @@ import java.util.List;
 
 import model.bomb.BombType;
 import util.Position;
+import util.TileMotion;
 
 // Salinan untuk Swing, diambil bareng supaya HUD dan map nunjukin kondisi yang sama.
 public record WorldSnapshot(
@@ -20,9 +21,14 @@ public record WorldSnapshot(
     int remainingEnemies,
     int bossHealth,
     boolean bossVulnerable,
-    String message
+    String message,
+    TileMotion playerMotion,
+    List<SpriteView> projectiles
 ) {
-    public record SpriteView(char symbol, Position position) {
+    public record SpriteView(char symbol, Position position, TileMotion motion) {
+        public SpriteView(char symbol, Position position) {
+            this(symbol, position, null);
+        }
     }
 
     public char[][] mapSymbols() {
