@@ -475,7 +475,7 @@ public final class GameWorld {
                 scoreManager.getScore(), timer.getRemainingSeconds(),
                 player.getSelectedBombType(), bombCapacity - player.getActiveBombs(),
                 bombCapacity, enemies.size(), boss == null ? 0 : boss.getHealth(),
-                boss != null && boss.isVulnerable(), message, player.getTileMotion(), projectiles
+                boss != null && boss.isVulnerable(), message, player.getTileMotion(), projectiles, player.isInvulnerable()
             );
         } finally {
             lock.unlock();

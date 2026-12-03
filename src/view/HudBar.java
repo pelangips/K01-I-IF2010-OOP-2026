@@ -5,172 +5,218 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.geom.Path2D;
+import java.awt.Polygon;
+import java.awt.image.BufferedImage;
 
 import javax.swing.JPanel;
 
 import core.WorldSnapshot;
+import model.bomb.BombType;
 import model.enemy.boss.Leviathan;
 import model.entity.Player;
 
+// HUD atas: papan kayu + "chip" berisi ikon (nyawa, skor, waktu, bom, musuh, HP boss)
 final class HudBar extends JPanel {
 
-    private static final int CARDS = 6;
-    private static final int GAP = 7;
-    private static final Color INK = new Color(0x19334B);
-    private static final Color PAPER = new Color(0xFFF8E8);
-    private static final Color SHADOW = new Color(15, 39, 65, 70);
-    private static final Color BOSS_HEALTH = new Color(0xC83849);
-    private static final Color EMPTY_HEALTH = new Color(0xDFD7CF);
-    private static final Font NUMBER = GuiAssets.BOLD.deriveFont(15f);
-    private static final Font CAPTION = GuiAssets.BOLD.deriveFont(10f);
+    private static final int HEIGHT = 58;
+    private static final int CHIP_HEIGHT = 46;
+    private static final int MAX_LIVES = Player.MAX_LIVES;
 
     private WorldSnapshot world;
 
-    HudBar(WorldSnapshot world) {
+    HudBar(WorldSnapshot first) {
         setOpaque(false);
-        setPreferredSize(new Dimension(0, 46));
+        setPreferredSize(new Dimension(800, HEIGHT));
         getAccessibleContext().setAccessibleName("Game status");
-        updateWorld(world);
+        updateWorld(first);
     }
 
-    void updateWorld(WorldSnapshot world) {
-        if (this.world != null && this.world.lives() == world.lives() && this.world.score() == world.score()
-                && this.world.remainingSeconds() == world.remainingSeconds()
-                && this.world.selectedBombType() == world.selectedBombType()
-                && this.world.availableBombs() == world.availableBombs()
-                && this.world.bombCapacity() == world.bombCapacity()
-                && this.world.remainingEnemies() == world.remainingEnemies()
-                && this.world.bossHealth() == world.bossHealth()) {
+    void updateWorld(WorldSnapshot next) {
+        if (world != null && world.lives() == next.lives() && world.score() == next.score()
+                && world.remainingSeconds() == next.remainingSeconds() && world.selectedBombType() == next.selectedBombType()
+                && world.availableBombs() == next.availableBombs() && world.bombCapacity() == next.bombCapacity()
+                && world.remainingEnemies() == next.remainingEnemies() && world.bossHealth() == next.bossHealth()
+                && world.bossVulnerable() == next.bossVulnerable()) {
             return;
         }
-        int time = world.remainingSeconds();
+        world = next;
         getAccessibleContext().setAccessibleDescription("Lives " + world.lives() + ", score " + world.score()
-            + ", time remaining " + time + " seconds, " + world.selectedBombType() + " bomb "
+            + ", time remaining " + world.remainingSeconds() + " seconds, " + world.selectedBombType() + " bomb "
             + world.availableBombs() + " of " + world.bombCapacity() + ", enemies " + world.remainingEnemies()
-            + ", Leviathan health " + world.bossHealth());
-        this.world = world;
+            + ", Leviathan health " + world.bossHealth() + (world.bossVulnerable() ? ", vulnerable" : ""));
         repaint();
     }
 
     @Override
     protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
-        Graphics2D canvas = (Graphics2D) graphics.create();
-        canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        canvas.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        Graphics2D g = (Graphics2D) graphics.create();
+        UiTheme.smooth(g);
 
-        int width = (getWidth() - (CARDS - 1) * GAP) / CARDS;
-        for (int index = 0; index < CARDS; index++) {
-            int x = index * (width + GAP) + (getWidth() - CARDS * width - (CARDS - 1) * GAP) / 2;
-            drawCard(canvas, x, width);
-            drawMetric(canvas, index, x, width);
-        }
-        canvas.dispose();
+        // lebar asli semua chip, kalau ga muat layar dikecilin rata
+        int natural = chipsWidth(g);
+        double scale = Math.min(1.0, (getWidth() - 8) / (double) natural);
+        int x = (int) ((getWidth() - natural * scale) / 2);
+        g.translate(x, 4);
+        g.scale(scale, scale);
+        drawChips(g);
+        g.dispose();
+
     }
 
-    private void drawCard(Graphics2D canvas, int x, int width) {
-        int height = getHeight() - 4;
-        canvas.setColor(SHADOW);
-        canvas.fillRoundRect(x + 1, 3, width - 1, height, 13, 13);
-        canvas.setColor(PAPER);
-        canvas.fillRoundRect(x + 1, 0, width - 2, height, 13, 13);
-        canvas.setColor(INK);
-        canvas.setStroke(new BasicStroke(1.5f));
-        canvas.drawRoundRect(x + 1, 1, width - 3, height - 2, 12, 12);
+    // ===== ukuran chip =====
+    private static final int PAD = 12;
+    private static final int ICON = 30;
+    private static final int GAP = 10;
+
+    private int chipsWidth(Graphics2D g) {
+        FontMetrics metrics = g.getFontMetrics(UiTheme.bold(20f));
+        int total = 0;
+        total += livesWidth() + GAP;
+        total += PAD * 2 + ICON + 8 + metrics.stringWidth(String.format("%05d", world.score())) + GAP;
+        total += PAD * 2 + ICON + 8 + metrics.stringWidth("8:88") + GAP;
+        total += bombWidth(g) + GAP;
+        total += PAD * 2 + ICON + 6 + metrics.stringWidth("x8") + GAP;
+        total += bossWidth();
+        return total;
     }
 
-    private void drawMetric(Graphics2D canvas, int index, int x, int width) {
-        switch (index) {
-            case 0 -> drawHearts(canvas, x, width);
-            case 1 -> {
-                drawStar(canvas, x + 20, 21);
-                text(canvas, String.format("%05d", world.score()), NUMBER, x + 36, 27);
-            }
-            case 2 -> {
-                drawClock(canvas, x + 11);
-                int time = world.remainingSeconds();
-                text(canvas, String.format("%d:%02d", time / 60, time % 60), NUMBER, x + 39, 27);
-            }
-            case 3 -> {
-                char bomb = switch (world.selectedBombType()) {
-                    case NORMAL -> 'o';
-                    case PUMPED -> 'O';
-                    case REMOTE -> 'r';
-                };
-                icon(canvas, bomb, x + 8, 7, 28);
-                text(canvas, world.selectedBombType().name(), CAPTION, x + 39, 17);
-                text(canvas, world.availableBombs() + " / " + world.bombCapacity(), NUMBER, x + 39, 33);
-            }
-            case 4 -> {
-                icon(canvas, 'E', x + 10, 7, 28);
-                text(canvas, "ENEMIES", CAPTION, x + 44, 17);
-                text(canvas, Integer.toString(world.remainingEnemies()), NUMBER, x + 44, 33);
-            }
-            case 5 -> drawBossHealth(canvas, x, width);
-        }
+    private int livesWidth() {
+        return PAD * 2 + MAX_LIVES * 26;
     }
 
-    private void drawHearts(Graphics2D canvas, int x, int width) {
-        int size = Math.min(21, (width - 12) / Player.MAX_LIVES);
-        int left = x + (width - size * Player.MAX_LIVES) / 2;
-        for (int i = 0; i < Player.MAX_LIVES; i++) {
-            canvas.setComposite(i < world.lives() ? AlphaComposite.SrcOver : AlphaComposite.SrcOver.derive(.22f));
-            icon(canvas, 'h', left + i * size, (42 - size) / 2, size);
-        }
-        canvas.setComposite(AlphaComposite.SrcOver);
+    private int bombWidth(Graphics2D g) {
+        FontMetrics big = g.getFontMetrics(UiTheme.bold(18f));
+        return PAD * 2 + ICON + 8 + Math.max(big.stringWidth(world.availableBombs() + "/" + world.bombCapacity()), 52);
     }
 
-    private void drawBossHealth(Graphics2D canvas, int x, int width) {
-        icon(canvas, 'L', x + 6, 8, 26);
-        text(canvas, "LEVIATHAN", CAPTION, x + 35, 17);
-        int segmentWidth = (width - 43) / Leviathan.DEFAULT_MAX_HEALTH;
-        for (int i = 0; i < Leviathan.DEFAULT_MAX_HEALTH; i++) {
-            canvas.setColor(i < world.bossHealth() ? BOSS_HEALTH : EMPTY_HEALTH);
-            canvas.fillRoundRect(x + 35 + i * segmentWidth, 23, segmentWidth - 1, 10, 3, 3);
-        }
+    private int bossWidth() {
+        return PAD * 2 + ICON + 8 + Leviathan.DEFAULT_MAX_HEALTH * 13 + 4;
     }
 
-    private void drawStar(Graphics2D canvas, int x, int y) {
-        Path2D star = new Path2D.Double();
-        for (int i = 0; i < 10; i++) {
-            double angle = -Math.PI / 2 + i * Math.PI / 5;
-            int radius = i % 2 == 0 ? 11 : 5;
-            double px = x + Math.cos(angle) * radius;
-            double py = y + Math.sin(angle) * radius;
-            if (i == 0) {
-                star.moveTo(px, py);
+    private void drawChips(Graphics2D g) {
+        int x = 0;
+        Font number = UiTheme.bold(20f);
+
+        // nyawa: hati penuh sesuai jumlah nyawa, sisanya hati kosong
+        int w = livesWidth();
+        chip(g, x, w, new Color(0xFFE3E0));
+        BufferedImage heart = GuiAssets.spriteImage('h');
+        for (int i = 0; i < MAX_LIVES; i++) {
+            int hx = x + PAD + i * 26;
+            if (i < world.lives()) {
+                drawIcon(g, heart, hx - 3, 7, 32);
             } else {
-                star.lineTo(px, py);
+                g.setComposite(AlphaComposite.SrcOver.derive(.25f));
+                drawIcon(g, heart, hx - 3, 7, 32);
+                g.setComposite(AlphaComposite.SrcOver);
             }
         }
-        star.closePath();
-        canvas.setColor(new Color(0xFFCC44));
-        canvas.fill(star);
-        canvas.setColor(INK);
-        canvas.draw(star);
+        x += w + GAP;
+
+        // skor
+        String score = String.format("%05d", world.score());
+        w = PAD * 2 + ICON + 8 + g.getFontMetrics(number).stringWidth(score);
+        chip(g, x, w, UiTheme.CREAM);
+        drawStar(g, x + PAD + ICON / 2, CHIP_HEIGHT / 2, 15);
+        text(g, score, number, x + PAD + ICON + 8, UiTheme.OUTLINE);
+        x += w + GAP;
+
+        // waktu, jadi merah kalau tinggal < 30 detik
+        int seconds = world.remainingSeconds();
+        String time = String.format("%d:%02d", seconds / 60, seconds % 60);
+        boolean hurry = seconds <= 30;
+        w = PAD * 2 + ICON + 8 + g.getFontMetrics(number).stringWidth("8:88");
+        chip(g, x, w, hurry ? new Color(0xFFD7D3) : UiTheme.CREAM);
+        drawClock(g, x + PAD + ICON / 2, CHIP_HEIGHT / 2, 14, hurry);
+        text(g, time, number, x + PAD + ICON + 8, hurry ? new Color(0xA6292D) : UiTheme.OUTLINE);
+        x += w + GAP;
+
+        // bom yang lagi dipilih + sisa kapasitas
+        w = bombWidth(g);
+        chip(g, x, w, new Color(0xDDEBFF));
+        drawIcon(g, GuiAssets.spriteImage(bombSymbol(world.selectedBombType())), x + PAD - 4, 4, 38);
+        g.setFont(UiTheme.bold(11f));
+        g.setColor(UiTheme.OUTLINE);
+        g.drawString(world.selectedBombType().name(), x + PAD + ICON + 8, 17);
+        g.setFont(UiTheme.bold(18f));
+        g.drawString(world.availableBombs() + "/" + world.bombCapacity(), x + PAD + ICON + 8, 37);
+        x += w + GAP;
+
+        // sisa normal enemy
+        String enemies = "x" + world.remainingEnemies();
+        w = PAD * 2 + ICON + 6 + g.getFontMetrics(number).stringWidth("x8");
+        chip(g, x, w, UiTheme.CREAM);
+        drawIcon(g, GuiAssets.spriteImage('E'), x + PAD - 3, 6, 36);
+        text(g, enemies, number, x + PAD + ICON + 6, UiTheme.OUTLINE);
+        x += w + GAP;
+
+        // HP boss: kotak-kotak merah, kuning kedip pas boss lagi rentan
+        w = bossWidth();
+        boolean vulnerable = world.bossVulnerable();
+        chip(g, x, w, vulnerable ? new Color(0xFFF1A8) : new Color(0xCFEFEF));
+        drawIcon(g, GuiAssets.spriteImage('L'), x + PAD - 4, 5, 38);
+        int barX = x + PAD + ICON + 8;
+        for (int i = 0; i < Leviathan.DEFAULT_MAX_HEALTH; i++) {
+            Color fill = i < world.bossHealth() ? (vulnerable ? UiTheme.YELLOW : UiTheme.RED) : new Color(0, 0, 0, 35);
+            g.setColor(fill);
+            g.fillRoundRect(barX + i * 13, 15, 10, 16, 5, 5);
+            g.setColor(UiTheme.OUTLINE);
+            g.setStroke(new BasicStroke(2f));
+            g.drawRoundRect(barX + i * 13, 15, 10, 16, 5, 5);
+        }
     }
 
-    private void drawClock(Graphics2D canvas, int x) {
-        canvas.setColor(new Color(0xDFEBFF));
-        canvas.fillOval(x, 11, 20, 20);
-        canvas.setColor(INK);
-        canvas.drawOval(x, 11, 20, 20);
-        canvas.drawLine(x + 10, 16, x + 10, 21);
-        canvas.drawLine(x + 10, 21, x + 14, 23);
+    private static char bombSymbol(BombType type) {
+        return switch (type) {
+            case PUMPED -> 'O';
+            case REMOTE -> 'r';
+            default -> 'o';
+        };
     }
 
-    private void icon(Graphics2D canvas, char symbol, int x, int y, int size) {
-        canvas.drawImage(GuiAssets.spriteImage(symbol), x, y, size, size, null);
+    private void chip(Graphics2D g, int x, int w, Color fill) {
+        UiTheme.cartoonBox(g, x, 0, w, CHIP_HEIGHT, 22, fill, 4);
     }
 
-    private void text(Graphics2D canvas, String value, Font font, int x, int y) {
-        canvas.setFont(font);
-        canvas.setColor(INK);
-        canvas.drawString(value, x, y);
+    private void text(Graphics2D g, String value, Font font, int x, Color color) {
+        g.setFont(font);
+        FontMetrics metrics = g.getFontMetrics();
+        g.setColor(color);
+        g.drawString(value, x, (CHIP_HEIGHT - metrics.getHeight()) / 2 + metrics.getAscent() + 1);
+    }
+
+    private void drawIcon(Graphics2D g, BufferedImage image, int x, int y, int size) {
+        g.drawImage(image, x, y, size, size, null);
+    }
+
+    private void drawStar(Graphics2D g, int cx, int cy, int r) {
+        Polygon star = new Polygon();
+        for (int i = 0; i < 10; i++) {
+            double angle = Math.toRadians(-90 + i * 36);
+            double radius = (i % 2 == 0) ? r : r * 0.48;
+            star.addPoint((int) Math.round(cx + Math.cos(angle) * radius), (int) Math.round(cy + Math.sin(angle) * radius));
+        }
+        g.setColor(UiTheme.YELLOW);
+        g.fillPolygon(star);
+        g.setColor(UiTheme.OUTLINE);
+        g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawPolygon(star);
+    }
+
+    private void drawClock(Graphics2D g, int cx, int cy, int r, boolean hurry) {
+        g.setColor(hurry ? UiTheme.RED : UiTheme.BLUE);
+        g.fillOval(cx - r, cy - r, r * 2, r * 2);
+        g.setColor(Color.WHITE);
+        g.fillOval(cx - r + 4, cy - r + 4, r * 2 - 8, r * 2 - 8);
+        g.setColor(UiTheme.OUTLINE);
+        g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.drawOval(cx - r, cy - r, r * 2, r * 2);
+        // jarum detik muter beneran ngikutin sisa waktu
+        double angle = Math.toRadians(world.remainingSeconds() * 6 - 90);
+        g.drawLine(cx, cy, cx, cy - r + 6);
+        g.drawLine(cx, cy, (int) (cx + Math.cos(angle) * (r - 5)), (int) (cy + Math.sin(angle) * (r - 5)));
     }
 }

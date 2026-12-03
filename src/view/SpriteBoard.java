@@ -1,12 +1,13 @@
 package view;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseEvent;
-import java.awt.geom.AffineTransform;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.StringJoiner;
@@ -21,8 +22,6 @@ import util.TileMotion;
 final class SpriteBoard extends JPanel {
 
     private static final int FRAME = 9;
-    private static final Color FRAME_COLOR = new Color(0x172E49);
-    private static final Color FRAME_TRIM = new Color(0x567AA1);
     private static final Color WATER_ATTACK = new Color(35, 139, 237, 140);
     private static final Color REINFORCEMENT = new Color(51, 62, 77, 180);
 
@@ -51,42 +50,28 @@ final class SpriteBoard extends JPanel {
         }
 
         Graphics2D canvas = (Graphics2D) graphics.create();
-        canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        int frameWidth = board.width + 2 * FRAME;
-        int frameHeight = board.height + 2 * FRAME;
-        canvas.setColor(new Color(15, 39, 61, 65));
-        canvas.fillRoundRect(board.x - FRAME, board.y - FRAME + 5, frameWidth, frameHeight, 16, 16);
-        canvas.setColor(FRAME_COLOR);
-        canvas.fillRoundRect(board.x - FRAME, board.y - FRAME, frameWidth, frameHeight, 16, 16);
-        canvas.setColor(FRAME_TRIM);
-        canvas.drawRoundRect(board.x - FRAME + 2, board.y - FRAME + 2, frameWidth - 5, frameHeight - 5, 12, 12);
-        canvas.clip(board);
+        UiTheme.smooth(canvas);
+        UiTheme.cartoonBox(canvas, board.x - FRAME + 2, board.y - FRAME + 2, board.width + 2 * FRAME - 4,
+            board.height + 2 * FRAME - 4, 20, UiTheme.OUTLINE, 5);
+        canvas.clip(new RoundRectangle2D.Double(board.x, board.y, board.width, board.height, 12, 12));
 
         char[][] terrain = world.terrainSymbols();
         int tile = board.width / terrain[0].length;
         canvas.drawImage(terrainImage(terrain, tile), board.x, board.y, null);
         long now = System.nanoTime();
 
-        for (SpriteView sprite : world.sprites()) {
-            if (sprite.symbol() == 'L' && world.bossVulnerable()) {
-                drawVulnerability(canvas, sprite.position(), board, tile, now);
-            }
-            drawAt(canvas, sprite.symbol(), sprite.position(), sprite.motion(), board, tile, now);
-        }
-
-        Position player = world.playerPosition();
-        if (player != null) {
-            drawAt(canvas, 'P', player, world.playerMotion(), board, tile, now);
-        }
-
+        Color warning = new Color(255, 186, 44, 75 + (int) (25 * Math.sin(now / 105_000_000.0)));
         char[][] effects = world.bossEffects();
         for (int row = 0; row < effects.length; row++) {
             for (int col = 0; col < effects[row].length; col++) {
                 int x = board.x + col * tile;
                 int y = board.y + row * tile;
                 switch (effects[row][col]) {
-                    case '!' -> drawSprite(canvas, '!', x, y, tile);
+                    case '!' -> {
+                        canvas.setColor(warning);
+                        canvas.fillRect(x, y, tile, tile);
+                        drawSprite(canvas, '!', x, y, tile);
+                    }
                     case '~' -> {
                         canvas.setColor(WATER_ATTACK);
                         canvas.fillRect(x, y, tile, tile);
@@ -95,8 +80,22 @@ final class SpriteBoard extends JPanel {
                 }
             }
         }
+        for (SpriteView sprite : world.sprites()) {
+            if (sprite.symbol() == 'L' && world.bossVulnerable()) {
+                drawVulnerability(canvas, sprite.position(), board, tile, now);
+            }
+            drawAt(canvas, sprite.symbol(), sprite.position(), sprite.motion(), board, tile, now);
+        }
         for (SpriteView projectile : world.projectiles()) {
             drawAt(canvas, projectile.symbol(), projectile.position(), projectile.motion(), board, tile, now);
+        }
+        Position player = world.playerPosition();
+        if (player != null) {
+            if (world.playerInvulnerable()) {
+                float alpha = .72f + (float) (.25 * Math.sin(now / 64_000_000.0));
+                canvas.setComposite(AlphaComposite.SrcOver.derive(alpha));
+            }
+            drawAt(canvas, 'P', player, world.playerMotion(), board, tile, now);
         }
         canvas.dispose();
     }
@@ -138,17 +137,26 @@ final class SpriteBoard extends JPanel {
                         Rectangle board, int tile, long now) {
         double col = position.col();
         double row = position.row();
+        double bob = 0;
         if (motion != null) {
             double elapsed = (now - motion.startedAtNanos()) / (motion.seconds() * 1e9);
             double progress = Math.max(0, Math.min(1, elapsed));
             col += (1 - progress) * (motion.origin().col() - col);
             row += (1 - progress) * (motion.origin().row() - row);
+            if (symbol != 'U' && progress < 1) {
+                bob = -Math.sin(progress * Math.PI) * tile * (symbol == 'P' ? .10 : .07);
+            }
         }
-        BufferedImage sprite = GuiAssets.spriteImage(symbol);
-        AffineTransform transform = AffineTransform.getTranslateInstance(board.x + (col - 1) * tile,
-            board.y + (row - 1) * tile);
-        transform.scale((double) tile / sprite.getWidth(), (double) tile / sprite.getHeight());
-        canvas.drawImage(sprite, transform, null);
+        if (symbol == 'L') {
+            bob = Math.sin(now / 400_000_000.0) * tile * .04;
+        }
+        double size = switch (symbol) {
+            case 'o', 'O', 'r' -> tile * (1 + .06 * Math.sin(now / 160_000_000.0));
+            default -> tile;
+        };
+        double inset = (tile - size) / 2;
+        UiTheme.drawSprite(canvas, symbol, board.x + (col - 1) * tile + inset,
+            board.y + (row - 1) * tile + inset + bob, size, motion != null && motion.facingLeft());
     }
 
     private void drawVulnerability(Graphics2D canvas, Position position, Rectangle board, int tile, long now) {

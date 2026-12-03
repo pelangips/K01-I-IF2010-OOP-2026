@@ -23,7 +23,8 @@ public record WorldSnapshot(
     boolean bossVulnerable,
     String message,
     TileMotion playerMotion,
-    List<SpriteView> projectiles
+    List<SpriteView> projectiles,
+    boolean playerInvulnerable
 ) {
     public record SpriteView(char symbol, Position position, TileMotion motion) {
         public SpriteView(char symbol, Position position) {
