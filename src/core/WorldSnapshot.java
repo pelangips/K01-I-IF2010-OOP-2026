@@ -28,7 +28,7 @@ public record WorldSnapshot(
     SoundEvents soundEvents
 ) {
     // Jumlah kumulatif per sesi supaya GUI bisa mendeteksi kejadian baru di antara dua frame.
-    public record SoundEvents(int steps, int livesLost, int detonations) {
+    public record SoundEvents(int steps, int livesLost, int detonations, int bombsPlaced, int powerUpsCollected) {
     }
 
     public record SpriteView(char symbol, Position position, TileMotion motion) {

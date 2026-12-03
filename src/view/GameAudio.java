@@ -28,7 +28,8 @@ final class GameAudio {
     private static final String EFFECTS_PATH = "/assets/soundtrack/sfx/";
 
     private enum Effect {
-        STEP("walkorjump.wav"), DEATH("deathsfx.wav"), EXPLOSION("explosionsfx.wav");
+        STEP("walkorjump.wav"), DEATH("deathsfx.wav"), EXPLOSION("explosionsfx.wav"),
+        PLACE_BOMB("placebomb.wav"), POWER_UP("powerup.wav");
 
         final String file;
 
@@ -110,6 +111,12 @@ final class GameAudio {
             // Beberapa bom bisa meledak pada frame yang sama. Cukup bunyikan sekali agar suara tidak menumpuk.
             if (events.detonations() > previous.detonations()) {
                 play(Effect.EXPLOSION);
+            }
+            if (events.bombsPlaced() > previous.bombsPlaced()) {
+                play(Effect.PLACE_BOMB);
+            }
+            if (events.powerUpsCollected() > previous.powerUpsCollected()) {
+                play(Effect.POWER_UP);
             }
             if (events.livesLost() > previous.livesLost()) {
                 play(Effect.DEATH);
