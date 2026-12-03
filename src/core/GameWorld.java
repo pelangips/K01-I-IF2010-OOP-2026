@@ -69,6 +69,8 @@ public final class GameWorld {
     private final ScoreManager scoreManager = new ScoreManager();
     private int playerSteps;
     private int detonations;
+    private int bombsPlaced;
+    private int powerUpsCollected;
     private String message = "";
 
     GameWorld(GameMap map) {
@@ -213,8 +215,9 @@ public final class GameWorld {
         tile.onEnter(player, currentMap);
 
         for (PowerUp powerUp : powerUps) {
-            if (powerUp.getPosition().equals(position)) {
+            if (powerUp.isActive() && powerUp.getPosition().equals(position)) {
                 powerUp.applyTo(player);
+                powerUpsCollected++;
                 if (powerUp.getType() == PowerUpType.REMOTE_DETONATOR) {
                     message = "Remote Bomb unlocked.";
                 }
@@ -232,6 +235,8 @@ public final class GameWorld {
 
             Bomb bomb = player.placeBomb(this::canCross);
             bombs.add(bomb);
+            // Percobaan yang ditolak tidak memicu suara karena bom belum masuk ke map.
+            bombsPlaced++;
             message = "";
         } catch (BombPlacementException exception) {
             message = exception.getMessage();
@@ -482,7 +487,7 @@ public final class GameWorld {
                 player.getSelectedBombType(), bombCapacity - player.getActiveBombs(),
                 bombCapacity, enemies.size(), boss == null ? 0 : boss.getHealth(),
                 boss != null && boss.isVulnerable(), message, player.getTileMotion(), projectiles, player.isInvulnerable(),
-                new SoundEvents(playerSteps, player.getLivesLost(), detonations)
+                new SoundEvents(playerSteps, player.getLivesLost(), detonations, bombsPlaced, powerUpsCollected)
             );
         } finally {
             lock.unlock();
