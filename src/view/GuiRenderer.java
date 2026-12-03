@@ -240,7 +240,6 @@ public final class GuiRenderer extends JPanel {
         super.removeNotify();
     }
 
-    
     private void showMenu() {
 
         GameButton startButton = new GameButton("Start Game", UiTheme.GREEN);
@@ -318,7 +317,6 @@ public final class GuiRenderer extends JPanel {
         revalidate();
         repaint();
     }
-
 
     private void bindMenuKeys(JLabel feedback, JButton... options) {
         for (int index = 0; index < options.length; index++) {
@@ -401,7 +399,7 @@ public final class GuiRenderer extends JPanel {
 
         JPanel instructions = new JPanel(new GridLayout(0, 1, 0, 4));
         instructions.setOpaque(false);
-        char[] icons = {'X', 'P', 'o', 'd', 'W', 'S', '!', 'L'};
+        char[] icons = {'X', 'P', 'o', 'd', 'W', 'S', '!', 'L', 'o'};
         String[] lines = {
             "Defeat every enemy and the boss, then reach the exit.",
             "Move with the arrow keys or WASD. Hold a key to keep walking.",
@@ -410,7 +408,8 @@ public final class GuiRenderer extends JPanel {
             "You can walk through shallow water, but you move 50% slower.",
             "Step on a Switch to open or close every Gate.",
             "Move away from tiles marked ! before the attack lands.",
-            "Bomb Leviathan while it glows after Tail Splash or Tsunami."
+            "Bomb Leviathan while it glows after Tail Splash or Tsunami.",
+            "Walk into a stationary bomb to kick it; it slides until blocked."
         };
         for (int i = 0; i < lines.length; i++) {
             JPanel row = new JPanel(new BorderLayout(12, 0));
@@ -616,5 +615,4 @@ public final class GuiRenderer extends JPanel {
         }
         return rows;
     }
-
 }
