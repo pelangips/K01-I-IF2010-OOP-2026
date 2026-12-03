@@ -56,6 +56,7 @@ public final class GuiRenderer extends JPanel {
 
     private final GameManager gameManager;
     private final Runnable onExit;
+    private final Soundtrack soundtrack = new Soundtrack();
     private final Map<Integer, Direction> heldKeys = new LinkedHashMap<>();
     private final KeyEventDispatcher movementRelease = event -> {
         if (event.getID() == KeyEvent.KEY_RELEASED) {
@@ -224,6 +225,7 @@ public final class GuiRenderer extends JPanel {
         KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
         focus.addKeyEventDispatcher(movementRelease);
         focus.addPropertyChangeListener("focusedWindow", windowFocus);
+        soundtrack.start();
     }
 
     @Override
@@ -233,6 +235,7 @@ public final class GuiRenderer extends JPanel {
         focus.removePropertyChangeListener("focusedWindow", windowFocus);
         clearMovement();
         stopBoardTimer();
+        soundtrack.stop();
         super.removeNotify();
     }
 
@@ -357,7 +360,15 @@ public final class GuiRenderer extends JPanel {
 
         JButton backButton = mainMenuButton();
         help.add(instructions, BorderLayout.CENTER);
-        help.add(buttonRows(backButton), BorderLayout.SOUTH);
+        JPanel footer = new JPanel(new BorderLayout(0, 6));
+        footer.setOpaque(false);
+        if (soundtrack.isAvailable()) {
+            JLabel credit = label("Demo music: Gelato Beach — Super Mario Sunshine Original Soundtrack (Nintendo)", 12f, false);
+            credit.setHorizontalAlignment(SwingConstants.CENTER);
+            footer.add(credit, BorderLayout.NORTH);
+        }
+        footer.add(buttonRows(backButton), BorderLayout.CENTER);
+        help.add(footer, BorderLayout.SOUTH);
         showCentered(help);
         revalidate();
         repaint();
