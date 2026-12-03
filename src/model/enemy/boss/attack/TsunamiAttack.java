@@ -33,7 +33,7 @@ public class TsunamiAttack implements AttackPattern {
     }
 
     private int pickAdjacentIndex(int index, int maxLimit) {
-        if(index + 1 <= maxLimit) {
+        if(index + 1 < maxLimit) {
             return index + 1;
         }
         return index - 1;

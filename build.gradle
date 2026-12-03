@@ -23,3 +23,10 @@ sourceSets {
 application {
     mainClass = 'Main'
 }
+
+processResources {
+    from('assets') {
+        into 'assets'
+        include '**/*.png', '**/*.ttf', 'fonts/OFL.txt'
+    }
+}

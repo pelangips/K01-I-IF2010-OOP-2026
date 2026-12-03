@@ -43,7 +43,7 @@ public class AnglerSmashAttack implements AttackPattern {
 
     @Override
     public boolean isUsable(AttackContext context) {
-        return context != null && context.bossPos() != null && context.playerPos() != null;
+        return context != null && computeTargets(context).contains(context.playerPos());
     }
 
     @Override

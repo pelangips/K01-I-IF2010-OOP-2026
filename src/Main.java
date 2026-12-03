@@ -1,3 +1,6 @@
+import java.awt.Dimension;
+import java.awt.Insets;
+
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 
@@ -18,7 +21,10 @@ public class Main {
             window.setContentPane(renderer);
 
             window.pack();
-            window.setMinimumSize(window.getSize());
+            Dimension minimum = renderer.getMinimumSize();
+            Insets frame = window.getInsets();
+            window.setMinimumSize(new Dimension(minimum.width + frame.left + frame.right,
+                minimum.height + frame.top + frame.bottom));
             window.setLocationRelativeTo(null);
             window.setVisible(true);
         });

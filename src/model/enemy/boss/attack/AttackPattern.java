@@ -10,6 +10,10 @@ public interface AttackPattern {
 
     Set<Position> computeTargets(AttackContext context);
 
+    default Set<Position> warningTiles(AttackContext context, Set<Position> targets) {
+        return targets;
+    }
+
     double getDuration(int phase);
 
     boolean makeBossVulnerable();
