@@ -100,7 +100,7 @@ public final class GameWorld {
             }
         );
     }
-    
+
     private void createEnemies() {
         for (Position spawn : currentMap.getEnemySpawns()) {
             List<Position> route = findPatrolRoute(spawn);
@@ -146,7 +146,18 @@ public final class GameWorld {
     public boolean movePlayer(Direction direction) {
         lock.lock();
         try {
-            if (!player.isAlive() || !player.tryMove(direction, this::tryEnterPlayerTile)) {
+            if (!player.isAlive()) {
+                return false;
+            }
+
+            // Jika tile tujuan ditempati bom, pemain mencoba menendangnya ke arah gerakan.
+            Position target = player.getPosition().translate(direction);
+            Bomb bombAtTarget = getActiveBombAt(target);
+            if (bombAtTarget != null && !kickBomb(bombAtTarget, direction)) {
+                return false;
+            }
+
+            if (!player.tryMove(direction, this::tryEnterPlayerTile)) {
                 return false;
             }
 
@@ -160,6 +171,39 @@ public final class GameWorld {
         } finally {
             lock.unlock();
         }
+    }
+
+    /**
+     * Menendang bom satu tile pertama ke arah gerakan pemain.
+     * Pergerakan selanjutnya dilanjutkan otomatis oleh updateBombsAndMap.
+     */
+    private boolean kickBomb(Bomb bomb, Direction direction) {
+        // Bom yang sudah berada di dalam ledakan tidak boleh ditendang.
+        if (isCoveredByActiveExplosion(bomb.getPosition())) {
+            bomb.trigger();
+        }
+
+        if (!bomb.startKick(direction)) {
+            return false;
+        }
+
+        Position nextPosition = bomb.getPosition().translate(direction);
+        if (!canBombEnter(nextPosition, bomb)) {
+            bomb.stopMoving();
+            return false;
+        }
+
+        boolean advanced = bomb.advanceOneTile();
+        if (!advanced) {
+            bomb.stopMoving();
+            return false;
+        }
+
+        // Bom yang ditendang ke tile yang sedang terkena ledakan langsung terpicu.
+        if (isCoveredByActiveExplosion(bomb.getPosition())) {
+            bomb.trigger();
+        }
+        return true;
     }
 
     private boolean tryEnterPlayerTile(Position position) {
@@ -190,8 +234,53 @@ public final class GameWorld {
     }
 
     private boolean hasActiveBombAt(Position position) {
+        return getActiveBombAt(position) != null;
+    }
+
+    private Bomb getActiveBombAt(Position position) {
         for (Bomb bomb : bombs) {
             if (bomb.isActive() && bomb.getPosition().equals(position)) {
+                return bomb;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Memeriksa apakah tile dapat dimasuki bom yang sedang ditendang.
+     * Bom lain, pemain, musuh, dan tile yang tidak walkable menghentikan gerakan.
+     */
+    private boolean canBombEnter(Position position, Bomb movingBomb) {
+        if (!currentMap.isInside(position)) {
+            return false;
+        }
+
+        Tile tile = currentMap.getTile(position);
+        if (tile == null || !tile.isWalkable()) {
+            return false;
+        }
+
+        if (player.isAlive() && player.getPosition().equals(position)) {
+            return false;
+        }
+
+        if (hasEnemyAt(position)) {
+            return false;
+        }
+
+        for (Bomb otherBomb : bombs) {
+            if (otherBomb != movingBomb && otherBomb.isActive()
+                    && otherBomb.getPosition().equals(position)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private boolean isCoveredByActiveExplosion(Position position) {
+        for (Explosion explosion : explosions) {
+            if (explosion.isActive() && explosion.covers(position)) {
                 return true;
             }
         }
@@ -402,11 +491,30 @@ public final class GameWorld {
             explosions.removeIf(explosion -> !explosion.isActive());
 
             for (Bomb bomb : bombs) {
+                if (!bomb.isActive()) {
+                    continue;
+                }
+
                 bomb.update(deltaTime);
-                for (Explosion explosion : explosions) {
-                    if (explosion.covers(bomb.getPosition())) {
-                        bomb.trigger();
-                        break;
+
+                // Cek chain reaction sebelum bom sempat meluncur lagi.
+                if (isCoveredByActiveExplosion(bomb.getPosition())) {
+                    bomb.trigger();
+                }
+
+                // Bom meluncur otomatis dengan kecepatan KICK_SPEED sampai terhalang.
+                if (!bomb.shouldExplode() && bomb.canAdvance()) {
+                    Position nextPosition = bomb.getPosition().translate(bomb.getMovementDirection());
+
+                    if (canBombEnter(nextPosition, bomb)) {
+                        bomb.advanceOneTile();
+
+                        // Perpindahan ke tile yang sedang terkena ledakan juga memicu chain reaction.
+                        if (isCoveredByActiveExplosion(bomb.getPosition())) {
+                            bomb.trigger();
+                        }
+                    } else {
+                        bomb.stopMoving();
                     }
                 }
             }
@@ -472,7 +580,7 @@ public final class GameWorld {
                 sprites.add(new SpriteView(powerUp.getSymbol(), powerUp.getPosition()));
             }
             for (Bomb bomb : bombs) {
-                sprites.add(new SpriteView(bomb.getSymbol(), bomb.getPosition()));
+                sprites.add(new SpriteView(bomb.getSymbol(), bomb.getPosition(), bomb.getTileMotion()));
             }
             for (NormalEnemy enemy : enemies) {
                 char symbol = enemy instanceof ChaseEnemy ? 'C' : enemy.getSymbol();
