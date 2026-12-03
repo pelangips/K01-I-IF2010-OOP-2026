@@ -56,7 +56,7 @@ public final class GuiRenderer extends JPanel {
 
     private final GameManager gameManager;
     private final Runnable onExit;
-    private final Soundtrack soundtrack = new Soundtrack();
+    private final GameAudio audio = new GameAudio();
     private final Map<Integer, Direction> heldKeys = new LinkedHashMap<>();
     private final KeyEventDispatcher movementRelease = event -> {
         if (event.getID() == KeyEvent.KEY_RELEASED) {
@@ -225,7 +225,7 @@ public final class GuiRenderer extends JPanel {
         KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
         focus.addKeyEventDispatcher(movementRelease);
         focus.addPropertyChangeListener("focusedWindow", windowFocus);
-        soundtrack.start();
+        audio.start();
     }
 
     @Override
@@ -235,7 +235,7 @@ public final class GuiRenderer extends JPanel {
         focus.removePropertyChangeListener("focusedWindow", windowFocus);
         clearMovement();
         stopBoardTimer();
-        soundtrack.stop();
+        audio.stop();
         super.removeNotify();
     }
 
@@ -362,7 +362,7 @@ public final class GuiRenderer extends JPanel {
         help.add(instructions, BorderLayout.CENTER);
         JPanel footer = new JPanel(new BorderLayout(0, 6));
         footer.setOpaque(false);
-        if (soundtrack.isAvailable()) {
+        if (audio.hasDemoMusic()) {
             JLabel credit = label("Demo music: Gelato Beach from Super Mario Sunshine Original Soundtrack (Nintendo)", 12f, false);
             credit.setHorizontalAlignment(SwingConstants.CENTER);
             footer.add(credit, BorderLayout.NORTH);
@@ -449,6 +449,7 @@ public final class GuiRenderer extends JPanel {
 
     private void showWorld(GameWorld world) {
         WorldSnapshot snapshot = world.snapshot();
+        audio.resetEvents(snapshot.soundEvents());
         SpriteBoard board = new SpriteBoard(snapshot);
         add(board, BorderLayout.CENTER);
 
@@ -486,12 +487,15 @@ public final class GuiRenderer extends JPanel {
 
         updateStatus(snapshot, message);
         boardTimer = new Timer(BOARD_REFRESH_MILLIS, event -> {
-            if (gameManager.getState() != GameState.PLAYING) {
+            GameState state = gameManager.getState();
+            WorldSnapshot next = world.snapshot();
+            // Putar efek dari frame terakhir sebelum pindah ke layar hasil.
+            audio.playEffects(next.soundEvents());
+            if (state != GameState.PLAYING) {
                 render();
                 return;
             }
 
-            WorldSnapshot next = world.snapshot();
             board.updateWorld(next);
             hud.updateWorld(next);
             updateStatus(next, message);

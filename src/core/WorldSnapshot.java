@@ -24,8 +24,13 @@ public record WorldSnapshot(
     String message,
     TileMotion playerMotion,
     List<SpriteView> projectiles,
-    boolean playerInvulnerable
+    boolean playerInvulnerable,
+    SoundEvents soundEvents
 ) {
+    // Jumlah kumulatif per sesi supaya GUI bisa mendeteksi kejadian baru di antara dua frame.
+    public record SoundEvents(int steps, int livesLost, int detonations) {
+    }
+
     public record SpriteView(char symbol, Position position, TileMotion motion) {
         public SpriteView(char symbol, Position position) {
             this(symbol, position, null);
