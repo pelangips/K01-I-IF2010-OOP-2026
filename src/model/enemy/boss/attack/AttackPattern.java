@@ -10,6 +10,11 @@ public interface AttackPattern {
 
     Set<Position> computeTargets(AttackContext context);
 
+    // Pakai tile target sebagai peringatan dasar. Proyektil bisa memperingatkan lintasannya juga.
+    default Set<Position> warningTiles(AttackContext context, Set<Position> targets) {
+        return targets;
+    }
+
     double getDuration(int phase);
 
     boolean makeBossVulnerable();

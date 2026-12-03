@@ -31,6 +31,7 @@ public class WaterTile extends Tile {
         return SPEED_MULTIPLIER;
     }
 
+    // Setengah kecepatan hanya berlaku saat player berada di tile air.
     @Override
     public void onEnter(Player player, GameMap map) {
         if (player != null) {

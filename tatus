@@ -1,0 +1,8 @@
+ src/core/GameWorld.java         |  11 [32m++[m
+ src/model/map/GameMap.java      |  52 [32m+++++[m[31m-[m
+ src/model/map/MapEditor.java    | 359 [32m++++++++++++++++++++++++++++++++++++++++[m
+ src/model/map/MapLoader.java    |  54 [32m+++++[m[31m-[m
+ src/model/map/MapSaver.java     | 220 [32m++++++++++++++++++++++++[m
+ src/model/map/MapValidator.java |  62 [32m++++++[m[31m-[m
+ src/model/map/TileFactory.java  |  27 [32m++[m[31m-[m
+ 7 files changed, 770 insertions(+), 15 deletions(-)

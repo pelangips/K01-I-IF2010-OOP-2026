@@ -9,6 +9,7 @@ public class IndestructibleBlock extends Block {
         super(position);
     }
 
+    // Tembok tetap utuh saat terkena ledakan agar jalur map tidak berubah.
     @Override
     public boolean onExplosionHit(Explosion explosion) {
         return false;

@@ -38,6 +38,7 @@ public class ChaseEnemy extends NormalEnemy {
         return tryMove(dir, canEnter);
     }
 
+    // Cari jalan kembali jika player keluar dari radius deteksi saat musuh berada di luar rute.
     private void returnOrPatrol (Predicate<Position> canEnter) {
         Position target = getCurrentPatrolTarget();
         boolean nearRoute = position.equals(target) || findAdjacentDirection(position, target) != null;

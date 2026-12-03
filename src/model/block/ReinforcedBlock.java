@@ -15,6 +15,7 @@ public class ReinforcedBlock extends Block {
             return false;
         }
 
+        // Cek kemampuan bom sumber supaya Normal dan Remote Bomb tetap tertahan.
         if (explosion.getSource() == null
                 || !explosion.getSource().canBreakReinforced()) {
             return false;

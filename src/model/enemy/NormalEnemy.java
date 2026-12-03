@@ -36,6 +36,7 @@ public abstract class NormalEnemy extends Enemy {
         return patrolRoute.get(routeIndex);
     }
 
+    // Ulangi rute jika ujungnya terhubung. Kalau buntu, balik arah supaya langkah tetap bersebelahan.
     private int computeNextIndex(int fromIndex) {
         int size = patrolRoute.size();
         int candidate = fromIndex + routeStep;

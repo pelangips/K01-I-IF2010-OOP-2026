@@ -26,6 +26,7 @@ public abstract class Tile {
 
     public abstract char getSymbol();
 
+    // Efek kecepatan medan direset saat masuk tile biasa, misalnya setelah keluar dari air.
     public void onEnter(Player player, GameMap map) {
         if (player != null) {
             player.setTerrainMultiplier(1.0);

@@ -9,6 +9,7 @@ public class PatrolEnemy extends NormalEnemy {
         super(position, speed, patrolRoute);        
     }
 
+    // Pakai rute tetap dari NormalEnemy agar pergerakan bisa diprediksi player.
     public void act(Predicate<Position> canEnter) {
         if (!isAlive()) {
             return;

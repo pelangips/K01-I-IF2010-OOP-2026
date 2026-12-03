@@ -4,15 +4,27 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.KeyEventDispatcher;
+import java.awt.KeyboardFocusManager;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
+import java.beans.PropertyChangeListener;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.ImageIcon;
 import javax.swing.InputMap;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -34,43 +46,94 @@ import core.command.SelectBombCommand;
 import exception.InvalidMapException;
 import model.bomb.BombType;
 import util.Direction;
-import util.Position;
 
 public final class GuiRenderer extends JPanel {
 
     private static final String MAP_PATH = "config/blue_resort.txt";
-    private static final int BOARD_REFRESH_MILLIS = 33;
-    private static final Color BACKGROUND = new Color(0xE8F3F3);
-    private static final Color TEXT = new Color(0x173744);
+    private static final int BOARD_REFRESH_MILLIS = 16;
+    private static final Color TEXT = UiTheme.OUTLINE;
+    private static final Color DIM = new Color(10, 30, 50, 90);
 
     private final GameManager gameManager;
     private final Runnable onExit;
+    private final GameAudio audio = new GameAudio();
+    private final Map<Integer, Direction> heldKeys = new LinkedHashMap<>();
+    private final KeyEventDispatcher movementRelease = event -> {
+        if (event.getID() == KeyEvent.KEY_RELEASED) {
+            releaseMovement(event.getKeyCode());
+        }
+        return false;
+    };
+    private final PropertyChangeListener windowFocus = event -> {
+        if (event.getOldValue() == SwingUtilities.getWindowAncestor(this)) {
+            clearMovement();
+        }
+    };
     private Timer boardTimer;
-    private WorldSnapshot displayedWorld;
+    private BufferedImage backdrop;
+    private boolean shadeBackdrop;
 
     public GuiRenderer(GameManager gameManager, Runnable onExit) {
-        super(new BorderLayout(0, 16));
+        super(new BorderLayout(0, 12));
         this.gameManager = gameManager;
         this.onExit = onExit;
 
-        setBackground(BACKGROUND);
-        setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
-        setPreferredSize(new Dimension(660, 560));
+        setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
+        setPreferredSize(new Dimension(960, 720));
+        setMinimumSize(new Dimension(780, 615));
         bindGameKeys();
         render();
     }
 
+    private ImageIcon scaledIcon(BufferedImage image, int width, int height, String description) {
+        BufferedImage scaled = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D canvas = scaled.createGraphics();
+        canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        canvas.drawImage(image, 0, 0, width, height, null);
+        canvas.dispose();
+        return new ImageIcon(scaled, description);
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        int panelWidth = getWidth();
+        int panelHeight = getHeight();
+        if (panelWidth <= 0 || panelHeight <= 0) {
+            return;
+        }
+        if (backdrop == null || backdrop.getWidth() != panelWidth || backdrop.getHeight() != panelHeight) {
+            backdrop = createBackdrop(panelWidth, panelHeight);
+        }
+        graphics.drawImage(backdrop, 0, 0, null);
+        if (shadeBackdrop) {
+            graphics.setColor(DIM);
+            graphics.fillRect(0, 0, panelWidth, panelHeight);
+        }
+    }
+
+    private BufferedImage createBackdrop(int panelWidth, int panelHeight) {
+        BufferedImage image = new BufferedImage(panelWidth, panelHeight, BufferedImage.TYPE_INT_RGB);
+        BufferedImage background = GuiAssets.BACKGROUND;
+        double scale = Math.max((double) panelWidth / background.getWidth(), (double) panelHeight / background.getHeight());
+        int width = (int) Math.ceil(background.getWidth() * scale);
+        int height = (int) Math.ceil(background.getHeight() * scale);
+        Graphics2D canvas = image.createGraphics();
+        canvas.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        canvas.drawImage(background, (panelWidth - width) / 2, (panelHeight - height) / 2, width, height, null);
+        canvas.dispose();
+        return image;
+    }
+
     private void bindGameKeys() {
-        // Tombol gerak tetep kebaca walaupun fokusnya lagi di tombol Main Menu.
-        InputMap movementKeys = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
         for (Direction direction : Direction.values()) {
-            bindCommand(direction.name(), new MoveCommand(direction));
+            bindMovement(direction.name(), direction);
         }
 
-        movementKeys.put(KeyStroke.getKeyStroke("W"), Direction.UP.name());
-        movementKeys.put(KeyStroke.getKeyStroke("A"), Direction.LEFT.name());
-        movementKeys.put(KeyStroke.getKeyStroke("S"), Direction.DOWN.name());
-        movementKeys.put(KeyStroke.getKeyStroke("D"), Direction.RIGHT.name());
+        bindMovement("W", Direction.UP);
+        bindMovement("A", Direction.LEFT);
+        bindMovement("S", Direction.DOWN);
+        bindMovement("D", Direction.RIGHT);
 
         bindCommand("B", new PlaceBombCommand());
         bindCommand("1", new SelectBombCommand(BombType.NORMAL));
@@ -79,13 +142,46 @@ public final class GuiRenderer extends JPanel {
         bindCommand("Q", new DetonateCommand());
 
         // Esc diproses pas dilepas supaya ditahan sekali ga bolak-balik pause/resume.
-        movementKeys.put(KeyStroke.getKeyStroke("released ESCAPE"), "togglePause");
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("released ESCAPE"), "togglePause");
         getActionMap().put("togglePause", new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent event) {
                 togglePause();
             }
         });
+    }
+
+    private void bindMovement(String key, Direction direction) {
+        KeyStroke press = KeyStroke.getKeyStroke(key);
+        getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(press, key);
+        Command step = new MoveCommand(direction);
+        getActionMap().put(key, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                if (gameManager.getState() == GameState.PLAYING
+                        && heldKeys.putIfAbsent(press.getKeyCode(), direction) == null) {
+                    // Antrekan langkah pertama agar ketukan yang sangat pendek tetap dibaca.
+                    gameManager.enqueueCommand(step);
+                    gameManager.setHeldDirection(direction);
+                }
+            }
+        });
+    }
+
+    private void releaseMovement(int keyCode) {
+        if (heldKeys.remove(keyCode) == null) {
+            return;
+        }
+        Direction current = null;
+        for (Direction held : heldKeys.values()) {
+            current = held;
+        }
+        gameManager.setHeldDirection(current);
+    }
+
+    private void clearMovement() {
+        heldKeys.clear();
+        gameManager.setHeldDirection(null);
     }
 
     private void bindCommand(String key, Command command) {
@@ -101,13 +197,15 @@ public final class GuiRenderer extends JPanel {
 
     private void render() {
         stopBoardTimer();
-        displayedWorld = null;
+        clearMovement();
         removeAll();
-        switch (gameManager.getState()) {
+        GameState state = gameManager.getState();
+        shadeBackdrop = state != GameState.MENU && state != GameState.PLAYING;
+        switch (state) {
             case MENU -> showMenu();
             case PLAYING -> showWorld(gameManager.getWorld());
             case PAUSED -> showPauseMenu();
-            case LOSE -> showGameOver();
+            case WIN, LOSE -> showGameOver(state);
         }
 
         revalidate();
@@ -122,59 +220,111 @@ public final class GuiRenderer extends JPanel {
     }
 
     @Override
+    public void addNotify() {
+        super.addNotify();
+        KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        focus.addKeyEventDispatcher(movementRelease);
+        focus.addPropertyChangeListener("focusedWindow", windowFocus);
+        audio.start();
+    }
+
+    @Override
     public void removeNotify() {
+        KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        focus.removeKeyEventDispatcher(movementRelease);
+        focus.removePropertyChangeListener("focusedWindow", windowFocus);
+        clearMovement();
         stopBoardTimer();
+        audio.stop();
         super.removeNotify();
     }
 
     private void showMenu() {
-        JButton startButton = new JButton("Start Game");
+        GameButton startButton = new GameButton("Start Game", UiTheme.GREEN);
         startButton.addActionListener(event -> startGame());
 
-        JButton helpButton = new JButton("How to Play");
+        GameButton helpButton = new GameButton("How to Play", UiTheme.BLUE);
         helpButton.addActionListener(event -> showHowToPlay());
 
-        JButton exitButton = new JButton("Exit");
+        GameButton exitButton = new GameButton("Exit", UiTheme.RED);
         exitButton.addActionListener(event -> onExit.run());
 
-        showOptions("Nangor Blast", "", startButton, helpButton, exitButton);
+        JLabel feedback = label(" ", 13f, true);
+        feedback.setHorizontalAlignment(SwingConstants.CENTER);
+        feedback.setBackground(UiTheme.CREAM);
+        feedback.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
+        bindMenuKeys(feedback, startButton, helpButton, exitButton);
+        add(new MenuPanel(feedback, startButton, helpButton, exitButton), BorderLayout.CENTER);
+        SwingUtilities.invokeLater(startButton::requestFocusInWindow);
+    }
+
+    private void bindMenuKeys(JLabel feedback, JButton... options) {
+        for (int index = 0; index < options.length; index++) {
+            JButton button = options[index];
+            JButton previous = options[(index + options.length - 1) % options.length];
+            JButton next = options[(index + 1) % options.length];
+            button.addKeyListener(new KeyAdapter() {
+                @Override
+                public void keyPressed(KeyEvent event) {
+                    if (event.isAltDown() || event.isControlDown() || event.isMetaDown()) {
+                        return;
+                    }
+                    switch (event.getKeyCode()) {
+                        case KeyEvent.VK_UP -> previous.requestFocusInWindow();
+                        case KeyEvent.VK_DOWN -> next.requestFocusInWindow();
+                        case KeyEvent.VK_ENTER -> button.doClick(0);
+                        case KeyEvent.VK_SPACE, KeyEvent.VK_TAB, KeyEvent.VK_SHIFT, KeyEvent.VK_CONTROL,
+                             KeyEvent.VK_ALT, KeyEvent.VK_META -> { return; }
+                        default -> {
+                            feedback.setText("Invalid key. Use the arrow keys or Tab, then press Enter.");
+                            feedback.setOpaque(true);
+                            event.consume();
+                            return;
+                        }
+                    }
+                    feedback.setText(" ");
+                    feedback.setOpaque(false);
+                    event.consume();
+                }
+            });
+        }
     }
 
     private void showPauseMenu() {
-        JButton resumeButton = new JButton("Resume");
+        JButton resumeButton = new GameButton("Resume", UiTheme.GREEN);
         resumeButton.addActionListener(event -> togglePause());
 
         int remainingSeconds = gameManager.getWorld().getRemainingSeconds();
         String timeLeft = "Time left " + formatTime(remainingSeconds);
-        showOptions("Paused", timeLeft, resumeButton, restartButton(), mainMenuButton());
+        showOptions("Paused", timeLeft, UiTheme.BLUE, '\0', resumeButton, restartButton(), mainMenuButton());
     }
 
-    private void showGameOver() {
-        WorldSnapshot world = gameManager.getWorld().snapshot();
-        String reason = world.remainingSeconds() == 0 ? "Time's up." : "No lives left.";
-        String result = reason + " Final score " + world.score();
-        showOptions("Game Over", result, restartButton(), mainMenuButton());
+    private void showGameOver(GameState result) {
+        GameWorld world = gameManager.getWorld();
+        String details = "Final score " + world.getFinalScore(result);
+        if (result == GameState.WIN) {
+            showOptions("You Win", details, UiTheme.GREEN, 'P', restartButton(), mainMenuButton());
+        } else {
+            String reason = world.getRemainingSeconds() == 0 ? "Time's up." : "No lives left.";
+            showOptions("Game Over", reason + " " + details, UiTheme.RED, 'E', restartButton(), mainMenuButton());
+        }
     }
 
-    private void showOptions(String title, String details, JButton... buttons) {
-        JPanel menu = new JPanel(new BorderLayout(0, 16));
-        menu.setOpaque(false);
-        menu.add(heading(title), BorderLayout.NORTH);
-
-        JPanel options = new JPanel(new GridLayout(0, 1, 0, 8));
-        options.setOpaque(false);
-
-        if (!details.isEmpty()) {
-            JLabel description = new JLabel(details, SwingConstants.CENTER);
-            description.setForeground(TEXT);
-            options.add(description);
+    private void showOptions(String title, String details, Color accent, char mascot, JButton... buttons) {
+        JPanel menu = new CardPanel(new BorderLayout(0, 18), accent);
+        JPanel titleBlock = new JPanel(new BorderLayout(0, 2));
+        titleBlock.setOpaque(false);
+        JLabel heading = heading(title, accent, 44f);
+        if (mascot != '\0') {
+            JLabel illustration = new JLabel(scaledIcon(GuiAssets.spriteImage(mascot), 78, 78, ""));
+            titleBlock.add(illustration, BorderLayout.NORTH);
         }
-
-        for (JButton button : buttons) {
-            options.add(buttonRow(button, FlowLayout.CENTER));
-        }
-
-        menu.add(options, BorderLayout.CENTER);
+        titleBlock.add(heading, BorderLayout.CENTER);
+        JLabel description = label(details, 15f, false);
+        description.setHorizontalAlignment(SwingConstants.CENTER);
+        titleBlock.add(description, BorderLayout.SOUTH);
+        menu.add(titleBlock, BorderLayout.NORTH);
+        menu.add(buttonRows(buttons), BorderLayout.CENTER);
         showCentered(menu);
 
         // Panel perlu terpasang dulu supaya tombol pertama bisa nerima fokus keyboard.
@@ -183,42 +333,63 @@ public final class GuiRenderer extends JPanel {
 
     private void showHowToPlay() {
         removeAll();
-        JPanel help = new JPanel(new BorderLayout(0, 16));
-        help.setOpaque(false);
-        help.add(heading("How to Play"), BorderLayout.NORTH);
+        shadeBackdrop = true;
+        JPanel help = new CardPanel(new BorderLayout(0, 14), UiTheme.BLUE);
+        help.add(heading("How to Play", UiTheme.BLUE, 38f), BorderLayout.NORTH);
 
-        JPanel instructions = new JPanel(new GridLayout(0, 1, 0, 8));
+        JPanel instructions = new JPanel(new GridLayout(0, 1, 0, 4));
         instructions.setOpaque(false);
-
+        char[] icons = {'X', 'P', 'o', 'd', 'W', 'S', '!', 'L'};
         String[] lines = {
-            "Defeat the enemies and boss, then reach the exit.",
-            "Arrow keys or WASD  -  Move",
-            "B  -  Place a bomb",
-            "1 / 2 / 3  -  Select Normal / Pumped / Remote Bomb",
-            "Q  -  Detonate your active Remote Bombs",
-            "Esc  -  Pause or resume",
-            "Collect a Remote Detonator to unlock Remote Bomb."
+            "Defeat every enemy and the boss, then reach the exit.",
+            "Move with the arrow keys or WASD. Hold a key to keep walking.",
+            "B places a bomb. 1 / 2 / 3 selects Normal, Pumped, or Remote.",
+            "Collect a Remote Detonator to unlock Remote Bomb. Q detonates.",
+            "You can walk through shallow water, but you move 50% slower.",
+            "Step on a Switch to open or close every Gate.",
+            "Move away from tiles marked ! before the attack lands.",
+            "Bomb Leviathan while it glows after Tail Splash or Tsunami."
         };
-
-        for (String line : lines) {
-            JLabel instruction = new JLabel(line);
-            instruction.setForeground(TEXT);
-            instructions.add(instruction);
+        for (int i = 0; i < lines.length; i++) {
+            JPanel row = new JPanel(new BorderLayout(12, 0));
+            row.setOpaque(false);
+            row.add(new JLabel(scaledIcon(GuiAssets.spriteImage(icons[i]), 30, 30, "")), BorderLayout.WEST);
+            row.add(label(lines[i], 14f, false), BorderLayout.CENTER);
+            instructions.add(row);
         }
 
         JButton backButton = mainMenuButton();
         help.add(instructions, BorderLayout.CENTER);
-        help.add(buttonRow(backButton, FlowLayout.CENTER), BorderLayout.SOUTH);
+        JPanel footer = new JPanel(new BorderLayout(0, 6));
+        footer.setOpaque(false);
+        if (audio.hasDemoMusic()) {
+            JLabel credit = label("Demo music: Gelato Beach from Super Mario Sunshine Original Soundtrack (Nintendo)", 12f, false);
+            credit.setHorizontalAlignment(SwingConstants.CENTER);
+            footer.add(credit, BorderLayout.NORTH);
+        }
+        footer.add(buttonRows(backButton), BorderLayout.CENTER);
+        help.add(footer, BorderLayout.SOUTH);
         showCentered(help);
         revalidate();
         repaint();
         SwingUtilities.invokeLater(backButton::requestFocusInWindow);
     }
 
-    private JLabel heading(String text) {
-        JLabel title = new JLabel(text, SwingConstants.CENTER);
-        title.setForeground(TEXT);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 42f));
+    private JLabel heading(String text, Color fill, float size) {
+        JLabel title = new JLabel(text) {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D canvas = (Graphics2D) graphics.create();
+                UiTheme.smooth(canvas);
+                FontMetrics metrics = canvas.getFontMetrics(getFont());
+                float x = (getWidth() - metrics.stringWidth(getText())) / 2f;
+                float y = (getHeight() - metrics.getHeight()) / 2f + metrics.getAscent();
+                UiTheme.outlinedText(canvas, getText(), getFont(), x, y + 2, fill, 6);
+                canvas.dispose();
+            }
+        };
+        title.setFont(UiTheme.bold(size));
+        title.setBorder(BorderFactory.createEmptyBorder(2, 7, 5, 7));
         return title;
     }
 
@@ -230,7 +401,7 @@ public final class GuiRenderer extends JPanel {
     }
 
     private JButton restartButton() {
-        JButton button = new JButton("Restart");
+        JButton button = new GameButton("Restart", UiTheme.ORANGE);
         button.addActionListener(event -> {
             try {
                 gameManager.restart();
@@ -243,7 +414,7 @@ public final class GuiRenderer extends JPanel {
     }
 
     private JButton mainMenuButton() {
-        JButton button = new JButton("Main Menu");
+        JButton button = new GameButton("Main Menu", UiTheme.TEAL);
         button.addActionListener(event -> {
             gameManager.backToMenu();
             render();
@@ -277,86 +448,71 @@ public final class GuiRenderer extends JPanel {
     }
 
     private void showWorld(GameWorld world) {
-
-        // Header menampilkan judul map, nyawa pemain, skor, dan waktu tersisa.
-        JPanel header = new JPanel(new BorderLayout(0, 5));
-
-        // set opaque false supaya background panel transparan, biar warna background utama keliatan.
-        header.setOpaque(false);
-
-        // Judul map ditampilkan di atas header.
-        JLabel title = new JLabel("Blue Resort");
-        title.setForeground(TEXT);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 25f));
-        header.add(title, BorderLayout.NORTH);
-
-
-        displayedWorld = world.snapshot();
-        JLabel hud = new JLabel();
-        hud.setForeground(TEXT);
-        header.add(hud, BorderLayout.CENTER);
-
-        JLabel message = new JLabel();
-        message.setForeground(TEXT);
-        header.add(message, BorderLayout.SOUTH);
-        updateHud(hud, message, displayedWorld);
-        add(header, BorderLayout.NORTH);
-
-        char[][] symbols = displayedWorld.mapSymbols();
-        int height = symbols.length;
-        int width = symbols[0].length;
-        JLabel[][] cells = new JLabel[height][width];
-        JPanel board = new JPanel(new GridLayout(height, width, 2, 2));
-        board.setBackground(BACKGROUND);
-
-        for (int row = 0; row < height; row++) {
-            for (int col = 0; col < width; col++) {
-                JLabel cell = new JLabel("", SwingConstants.CENTER);
-                cell.setOpaque(true);
-                cell.setForeground(TEXT);
-                cell.setFont(cell.getFont().deriveFont(Font.BOLD, 15f));
-                boolean hasPlayer = playerAt(displayedWorld.playerPosition(), row, col);
-                updateCell(cell, symbols[row][col], hasPlayer);
-                cells[row][col] = cell;
-                board.add(cell);
-            }
-        }
+        WorldSnapshot snapshot = world.snapshot();
+        audio.resetEvents(snapshot.soundEvents());
+        SpriteBoard board = new SpriteBoard(snapshot);
         add(board, BorderLayout.CENTER);
 
+        JPanel header = new JPanel(new BorderLayout(0, 4));
+        header.setOpaque(false);
+        HudBar hud = new HudBar(snapshot);
+        header.add(hud, BorderLayout.NORTH);
 
-        JButton pauseButton = new JButton("Pause");
-        pauseButton.addActionListener(event -> togglePause());
-        JPanel footer = new JPanel(new BorderLayout());
-        footer.setOpaque(false);
-        footer.add(pauseButton, BorderLayout.WEST);
-        JLabel controls = new JLabel("Arrows/WASD: move   B: place   1/2/3: select   Q: detonate   Esc: pause");
-        controls.setForeground(TEXT);
-        footer.add(controls, BorderLayout.EAST);
-        add(footer, BorderLayout.SOUTH);
-        pauseButton.requestFocusInWindow();
+        JLabel message = new JLabel(" ") {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                if (!getText().isBlank()) {
+                    Graphics2D canvas = (Graphics2D) graphics.create();
+                    UiTheme.smooth(canvas);
+                    UiTheme.cartoonBox(canvas, 2, 1, getWidth() - 4, getHeight() - 5,
+                        getHeight(), UiTheme.YELLOW, 3);
+                    canvas.dispose();
+                }
+                super.paintComponent(graphics);
+            }
+        };
+        message.setFont(UiTheme.bold(13f));
+        message.setForeground(TEXT);
+        message.setBorder(BorderFactory.createEmptyBorder(3, 16, 5, 16));
+        JPanel messageRow = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        messageRow.setOpaque(false);
+        messageRow.add(message);
+        header.add(messageRow, BorderLayout.SOUTH);
+        add(header, BorderLayout.NORTH);
 
+        GameButton pause = new GameButton("Pause", UiTheme.BLUE).small();
+        pause.addActionListener(event -> togglePause());
+        add(new FooterBar(pause), BorderLayout.SOUTH);
+        SwingUtilities.invokeLater(pause::requestFocusInWindow);
+
+        updateStatus(snapshot, message);
         boardTimer = new Timer(BOARD_REFRESH_MILLIS, event -> {
-            if (gameManager.getState() != GameState.PLAYING) {
+            GameState state = gameManager.getState();
+            WorldSnapshot next = world.snapshot();
+            // Putar efek dari frame terakhir sebelum pindah ke layar hasil.
+            audio.playEffects(next.soundEvents());
+            if (state != GameState.PLAYING) {
                 render();
                 return;
             }
 
-            WorldSnapshot nextWorld = world.snapshot();
-            updateBoard(cells, nextWorld);
-            updateHud(hud, message, nextWorld);
-            displayedWorld = nextWorld;
+            board.updateWorld(next);
+            hud.updateWorld(next);
+            updateStatus(next, message);
         });
         boardTimer.start();
     }
 
-    private void updateHud(JLabel hud, JLabel message, WorldSnapshot world) {
-        String statusText = String.format(
-            "Lives %d    Score %d    Time %s    Bomb %s (%d/%d)",
-            world.lives(), world.score(), formatTime(world.remainingSeconds()),
-            world.selectedBombType(), world.availableBombs(), world.bombCapacity()
-        );
-        hud.setText(statusText);
-        message.setText(world.message().isEmpty() ? " " : world.message());
+    private void updateStatus(WorldSnapshot snapshot, JLabel message) {
+        String status = snapshot.message();
+        if (snapshot.bossVulnerable()) {
+            status = ("Leviathan is vulnerable. " + status).stripTrailing();
+        }
+        String text = status.isEmpty() ? " " : status;
+        if (!message.getText().equals(text)) {
+            message.setText(text);
+            message.setToolTipText(status.isEmpty() ? null : status);
+        }
     }
 
     private String formatTime(int remainingSeconds) {
@@ -365,91 +521,23 @@ public final class GuiRenderer extends JPanel {
         return String.format("%d:%02d", minutes, seconds);
     }
 
-    private void updateBoard(JLabel[][] cells, WorldSnapshot nextWorld) {
-        char[][] displayedSymbols = displayedWorld.mapSymbols();
-        char[][] nextSymbols = nextWorld.mapSymbols();
+    private JLabel label(String text, float size, boolean bold) {
+        JLabel label = new JLabel(text);
+        label.setForeground(TEXT);
+        label.setFont(bold ? UiTheme.bold(size) : UiTheme.medium(size));
+        return label;
+    }
 
-        // Gambar ulang kalau isi tile berubah atau player pindah dari/ke tile itu.
-        for (int row = 0; row < nextSymbols.length; row++) {
-            for (int col = 0; col < nextSymbols[row].length; col++) {
-                char nextSymbol = nextSymbols[row][col];
-                boolean hadPlayer = playerAt(displayedWorld.playerPosition(), row, col);
-                boolean hasPlayer = playerAt(nextWorld.playerPosition(), row, col);
-                if (displayedSymbols[row][col] != nextSymbol || hadPlayer != hasPlayer) {
-                    updateCell(cells[row][col], nextSymbol, hasPlayer);
-                }
-            }
+    private JPanel buttonRows(JButton... buttons) {
+        JPanel rows = new JPanel(new GridLayout(0, 1, 0, 9));
+        rows.setOpaque(false);
+        for (JButton button : buttons) {
+            JPanel row = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+            row.setOpaque(false);
+            row.add(button);
+            rows.add(row);
         }
+        return rows;
     }
 
-    private boolean playerAt(Position position, int row, int col) {
-        return position != null && position.row() == row + 1 && position.col() == col + 1;
-    }
-
-    private void updateCell(JLabel cell, char symbol, boolean hasPlayer) {
-        // Lantai sama tembok cukup dibedain dari warnanya.
-        String cellText = String.valueOf(symbol);
-        if (symbol == '.' || symbol == '#') {
-            cellText = "";
-        }
-        Color tileColor = switch (symbol) {
-            case '#' -> new Color(0x244759);
-            case 'W' -> new Color(0x9BD8E8);
-            case 'D', 'R' -> new Color(0xDBC0A0);
-            case 'G', 'g', 'S' -> new Color(0xF3D878);
-            case 'X' -> new Color(0xA2DFB7);
-            case 'o' -> new Color(0xC6CFEA);
-            case 'O' -> new Color(0xE9B8A6);
-            case 'r' -> new Color(0xC8B4E2);
-            case '*' -> new Color(0xFFC785);
-            case 'b', 'f', 's', 'd', 'h' -> new Color(0xB7E2AE);
-            default -> new Color(0xF9FCFC);
-        };
-
-        String tileName = switch (symbol) {
-            case '#' -> "Wall";
-            case 'D' -> "Destructible block";
-            case 'R' -> "Reinforced block";
-            case 'W' -> "Water";
-            case 'G' -> "Closed gate";
-            case 'g' -> "Open gate";
-            case 'S' -> "Switch";
-            case 'X' -> "Exit";
-            case 'o' -> "Normal Bomb";
-            case 'O' -> "Pumped Bomb";
-            case 'r' -> "Remote Bomb";
-            case '*' -> "Explosion";
-            case 'b' -> "Bomb Up";
-            case 'f' -> "Fire Up";
-            case 's' -> "Speed Up";
-            case 'd' -> "Remote Detonator";
-            case 'h' -> "Heart";
-            default -> "Floor";
-        };
-
-        if (hasPlayer) {
-            // Simbol bom tetep kelihatan pas baru dipasang di bawah player.
-            if (symbol == 'o' || symbol == 'O' || symbol == 'r') {
-                cellText = "P " + symbol;
-            } else {
-                cellText = "P";
-                if (symbol != '*') {
-                    tileColor = new Color(0xA2DFB7);
-                }
-            }
-            tileName = "Player on " + tileName;
-        }
-
-        cell.setText(cellText);
-        cell.setBackground(tileColor);
-        cell.setToolTipText(tileName);
-        cell.getAccessibleContext().setAccessibleName(tileName);
-    }
-
-    private JPanel buttonRow(JButton button, int alignment) {
-        JPanel row = new JPanel(new FlowLayout(alignment, 0, 0));
-        row.setOpaque(false);
-        row.add(button);
-        return row;
-    }
 }

@@ -64,6 +64,7 @@ public abstract class Boss extends Enemy {
         if (usable.isEmpty()) {
             return null;
         }
+        // Sisihkan serangan sebelumnya hanya kalau masih ada pola lain yang bisa dipilih.
         if(usable.size() > 1 && lastAttack != null) {
            usable.remove(lastAttack);
         }
@@ -73,7 +74,7 @@ public abstract class Boss extends Enemy {
     protected void startWarning (AttackPattern pattern, AttackContext context) {
         Set<Position> targets = pattern.computeTargets(context);
         double duration = pattern.getDuration(currentPhase);
-        currentAttack = new AttackInstance(pattern, targets, direction, duration);
+        currentAttack = new AttackInstance(pattern, targets, pattern.warningTiles(context, targets), direction, duration);
         lastAttack = pattern;
         state = BossState.WARNING;
         stateTimer = WARNING_DURATION;
@@ -88,6 +89,7 @@ public abstract class Boss extends Enemy {
     private void enterCooldown() {
         AttackInstance finished = currentAttack;
         boolean makesVulnerable = finished != null && finished.getPattern().makeBossVulnerable();
+        onAttackEnd(finished);
         currentAttack = null;
         state = BossState.COOLDOWN;
         stateTimer = attackCooldown;

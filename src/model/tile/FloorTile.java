@@ -2,6 +2,7 @@ package model.tile;
 
 import util.Position;
 
+// Lantai jadi perilaku dasar tile yang dilewati player maupun ledakan.
 public class FloorTile extends Tile {
 
     public FloorTile(Position position) {

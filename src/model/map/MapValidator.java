@@ -193,6 +193,7 @@ public class MapValidator {
         }
     }
 
+    // Cek jalur dengan menyimpan posisi dan kondisi gate karena satu tile bisa dicapai dalam dua kondisi.
     private void checkReachability(GameMap map)
             throws InvalidMapException {
 

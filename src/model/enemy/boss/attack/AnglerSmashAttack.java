@@ -43,7 +43,7 @@ public class AnglerSmashAttack implements AttackPattern {
 
     @Override
     public boolean isUsable(AttackContext context) {
-        return context != null && context.bossPos() != null && context.playerPos() != null;
+        return context != null && computeTargets(context).contains(context.playerPos());
     }
 
     @Override
@@ -64,6 +64,7 @@ public class AnglerSmashAttack implements AttackPattern {
         int range = getRange(context.phase());
         Position current = context.bossPos();
 
+        // Telusuri satu arah dari Leviathan sampai jarak habis atau serangan terbentur blok.
         for(int step = 0; step < range; step++) {
             current = current.translate(smashDir);
             if(!context.isInBounds(current)) {
@@ -84,6 +85,6 @@ public class AnglerSmashAttack implements AttackPattern {
 
     @Override
     public boolean makeBossVulnerable() {
-        return true;
+        return false;
     }
 }

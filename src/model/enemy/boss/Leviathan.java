@@ -51,6 +51,7 @@ public class Leviathan extends Boss {
 
     @Override 
     protected void onAttackStart(AttackInstance attack) {
+        // Buat proyektil dari target yang sudah dikunci begitu fase serangan dimulai.
         activeBubbles.clear();
         if(attack != null && attack.getPattern() instanceof BubbleAttack bubbleAttack) {
             activeBubbles.addAll(bubbleAttack.spawnBubbles(position, attack.getTargets()));

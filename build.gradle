@@ -23,3 +23,11 @@ sourceSets {
 application {
     mainClass = 'Main'
 }
+
+processResources {
+    from('assets') {
+        into 'assets'
+        // Efek suara ikut JAR. Musik demo tetap dibaca dari file lokal.
+        include '**/*.png', '**/*.ttf', 'fonts/OFL.txt', 'soundtrack/sfx/*.wav'
+    }
+}

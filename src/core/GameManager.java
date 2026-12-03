@@ -10,6 +10,7 @@ import exception.InvalidMapException;
 import model.map.GameMap;
 import model.map.MapLoader;
 import model.map.MapValidator;
+import util.Direction;
 
 public final class GameManager {
 
@@ -65,10 +66,11 @@ public final class GameManager {
     private void startGameLoops() {
         GameLoop playerLoop = new GameLoop(world);
         BombMapLoop bombMapLoop = new BombMapLoop(world);
+        EnemyLoop enemyLoop = new EnemyLoop(world);
 
-        // Input dan fuse punya tick masing-masing, akses world diatur lewat lock.
+        // Input, bom, dan musuh punya tick masing-masing, tapi tetap berbagi satu world.
         ThreadFactory threadFactory = Executors.defaultThreadFactory();
-        ScheduledExecutorService runningExecutor = Executors.newScheduledThreadPool(2, task -> {
+        ScheduledExecutorService runningExecutor = Executors.newScheduledThreadPool(3, task -> {
             Thread gameThread = threadFactory.newThread(task);
             gameThread.setDaemon(true);
             return gameThread;
@@ -83,6 +85,9 @@ public final class GameManager {
         runningExecutor.scheduleWithFixedDelay(
             () -> runTick(runningExecutor, bombMapLoop), 0, GameLoop.TICK_MILLIS, TimeUnit.MILLISECONDS
         );
+        runningExecutor.scheduleWithFixedDelay(
+            () -> runTick(runningExecutor, enemyLoop), 0, GameLoop.TICK_MILLIS, TimeUnit.MILLISECONDS
+        );
     }
 
     private synchronized void runTick(ScheduledExecutorService runningExecutor, Runnable loop) {
@@ -92,8 +97,9 @@ public final class GameManager {
         }
 
         loop.run();
-        if (world.hasEnded()) {
-            state = GameState.LOSE;
+        GameState result = world.checkResult();
+        if (result != GameState.PLAYING) {
+            state = result;
             stopGameLoops();
         }
     }
@@ -101,6 +107,12 @@ public final class GameManager {
     public synchronized void enqueueCommand(Command command) {
         if (state == GameState.PLAYING) {
             gameLoop.enqueue(command);
+        }
+    }
+
+    public synchronized void setHeldDirection(Direction direction) {
+        if (state == GameState.PLAYING) {
+            gameLoop.setHeldDirection(direction);
         }
     }
 
@@ -113,7 +125,7 @@ public final class GameManager {
 
     private void stopGameLoops() {
         if (executor != null) {
-            // Kedua loop berhenti bareng supaya input dan bom ga kebawa ke sesi baru.
+            // Semua loop berhenti bareng supaya task lama ga kebawa ke sesi baru.
             executor.shutdownNow();
             executor = null;
             gameLoop = null;

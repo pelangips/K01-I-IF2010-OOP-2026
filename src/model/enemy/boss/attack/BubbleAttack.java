@@ -15,7 +15,9 @@ public class BubbleAttack implements AttackPattern {
         if(pos == null || !context.isInBounds(pos) || pos.equals(context.bossPos())) {
             return false;
         }
-        return context.blocksAttack() == null || !context.blocksAttack().test(pos);
+        return context.bossPos().manhattan(pos) / Bubble.DEFAULT_SPEED < DURATION
+            && (context.blocksAttack() == null || !context.blocksAttack().test(pos))
+            && !new Bubble(context.bossPos(), pos).previewPath(context.blocksAttack()).isEmpty();
     }
 
     private Position findSecondaryTarget(Position primary, AttackContext context) {
@@ -49,7 +51,7 @@ public class BubbleAttack implements AttackPattern {
 
     @Override
     public boolean isUsable(AttackContext context) {
-        return context != null && context.bossPos() != null && context.playerPos() != null;
+        return context != null && context.bossPos() != null && isValidBubbleTarget(context.playerPos(), context);
     }
 
     @Override
@@ -60,10 +62,9 @@ public class BubbleAttack implements AttackPattern {
         }
 
         Position primary = context.playerPos();
-        if(context.isInBounds(primary) && !primary.equals(context.bossPos())) {
-            targets.add(primary);
-        }
+        targets.add(primary);
 
+        // Di fase kedua, cari target tambahan yang terpisah dan masih dalam jangkauan gelembung.
         if(context.phase() >= 2) {
             Position secondary = findSecondaryTarget(primary, context);
             if(secondary != null) {
@@ -71,6 +72,15 @@ public class BubbleAttack implements AttackPattern {
             }
         }
         return targets;
+    }
+
+    @Override
+    public Set<Position> warningTiles(AttackContext context, Set<Position> targets) {
+        Set<Position> tiles = new LinkedHashSet<>();
+        for (Bubble bubble : spawnBubbles(context.bossPos(), targets)) {
+            tiles.addAll(bubble.previewPath(context.blocksAttack()));
+        }
+        return tiles;
     }
 
     @Override

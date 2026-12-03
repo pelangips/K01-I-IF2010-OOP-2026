@@ -21,6 +21,7 @@ public class Grid<T> {
         this.cells = (T[][]) new Object[height][width];
     }
 
+    // Koordinat map dimulai dari 1, sedangkan indeks array dimulai dari 0.
     public T get(Position p) {
         checkBounds(p);
         return cells[p.row() - 1][p.col() - 1];

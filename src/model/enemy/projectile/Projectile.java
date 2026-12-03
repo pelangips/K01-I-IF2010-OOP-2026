@@ -3,6 +3,7 @@ package model.enemy.projectile;
 import java.util.function.Predicate;
 import util.Direction;
 import util.Position;
+import util.TileMotion;
 
 public abstract class Projectile {
     protected Position position;
@@ -12,6 +13,7 @@ public abstract class Projectile {
     protected double moveCooldown;
     protected double remainingDuration;
     protected boolean active;
+    private TileMotion tileMotion;
 
     protected Projectile(Position startPosition, Direction direction, double speed, double maxDuration, int damage) {
         if(startPosition == null) {
@@ -55,6 +57,10 @@ public abstract class Projectile {
         return speed;
     }
 
+    public TileMotion getTileMotion() {
+        return tileMotion;
+    }
+
     public int getDamage() {
         return damage;
     }
@@ -90,6 +96,7 @@ public abstract class Projectile {
 
         moveCooldown -= deltaTime;
         double stepInterval = 1.0 / speed;
+        // Cek penghalang di setiap petak meskipun satu tick mencakup beberapa langkah.
         while(active && moveCooldown <= 0) {
             moveCooldown += stepInterval;
             Position next = computeNexPosition();
@@ -101,6 +108,7 @@ public abstract class Projectile {
                 onBlocked();
                 return;
             }
+            tileMotion = new TileMotion(position, System.nanoTime(), stepInterval);
             position = next;
             onMoved();
         }
