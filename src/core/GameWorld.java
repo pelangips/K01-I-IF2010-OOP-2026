@@ -99,6 +99,8 @@ public final class GameWorld {
                 powerUps.add(new PowerUp(position, type));
             }
         );
+    }
+    
     private void createEnemies() {
         for (Position spawn : currentMap.getEnemySpawns()) {
             List<Position> route = findPatrolRoute(spawn);
