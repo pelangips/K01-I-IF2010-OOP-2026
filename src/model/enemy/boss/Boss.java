@@ -88,6 +88,7 @@ public abstract class Boss extends Enemy {
     private void enterCooldown() {
         AttackInstance finished = currentAttack;
         boolean makesVulnerable = finished != null && finished.getPattern().makeBossVulnerable();
+        onAttackEnd(finished);
         currentAttack = null;
         state = BossState.COOLDOWN;
         stateTimer = attackCooldown;

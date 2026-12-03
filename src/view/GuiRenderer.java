@@ -103,11 +103,12 @@ public final class GuiRenderer extends JPanel {
         stopBoardTimer();
         displayedWorld = null;
         removeAll();
-        switch (gameManager.getState()) {
+        GameState state = gameManager.getState();
+        switch (state) {
             case MENU -> showMenu();
             case PLAYING -> showWorld(gameManager.getWorld());
             case PAUSED -> showPauseMenu();
-            case LOSE -> showGameOver();
+            case WIN, LOSE -> showGameOver(state);
         }
 
         revalidate();
@@ -149,11 +150,15 @@ public final class GuiRenderer extends JPanel {
         showOptions("Paused", timeLeft, resumeButton, restartButton(), mainMenuButton());
     }
 
-    private void showGameOver() {
-        WorldSnapshot world = gameManager.getWorld().snapshot();
-        String reason = world.remainingSeconds() == 0 ? "Time's up." : "No lives left.";
-        String result = reason + " Final score " + world.score();
-        showOptions("Game Over", result, restartButton(), mainMenuButton());
+    private void showGameOver(GameState result) {
+        GameWorld world = gameManager.getWorld();
+        String details = "Final score " + world.getFinalScore(result);
+        if (result == GameState.WIN) {
+            showOptions("You Win", details, restartButton(), mainMenuButton());
+        } else {
+            String reason = world.getRemainingSeconds() == 0 ? "Time's up." : "No lives left.";
+            showOptions("Game Over", reason + " " + details, restartButton(), mainMenuButton());
+        }
     }
 
     private void showOptions(String title, String details, JButton... buttons) {
@@ -303,6 +308,7 @@ public final class GuiRenderer extends JPanel {
         add(header, BorderLayout.NORTH);
 
         char[][] symbols = displayedWorld.mapSymbols();
+        char[][] effects = displayedWorld.bossEffects();
         int height = symbols.length;
         int width = symbols[0].length;
         JLabel[][] cells = new JLabel[height][width];
@@ -316,7 +322,7 @@ public final class GuiRenderer extends JPanel {
                 cell.setForeground(TEXT);
                 cell.setFont(cell.getFont().deriveFont(Font.BOLD, 15f));
                 boolean hasPlayer = playerAt(displayedWorld.playerPosition(), row, col);
-                updateCell(cell, symbols[row][col], hasPlayer);
+                updateCell(cell, symbols[row][col], effects[row][col], hasPlayer);
                 cells[row][col] = cell;
                 board.add(cell);
             }
@@ -355,6 +361,12 @@ public final class GuiRenderer extends JPanel {
             world.lives(), world.score(), formatTime(world.remainingSeconds()),
             world.selectedBombType(), world.availableBombs(), world.bombCapacity()
         );
+        if (world.bossHealth() > 0) {
+            statusText += "    Leviathan HP " + world.bossHealth();
+            if (world.bossVulnerable()) {
+                statusText += " (vulnerable)";
+            }
+        }
         hud.setText(statusText);
         message.setText(world.message().isEmpty() ? " " : world.message());
     }
@@ -368,15 +380,19 @@ public final class GuiRenderer extends JPanel {
     private void updateBoard(JLabel[][] cells, WorldSnapshot nextWorld) {
         char[][] displayedSymbols = displayedWorld.mapSymbols();
         char[][] nextSymbols = nextWorld.mapSymbols();
+        char[][] displayedEffects = displayedWorld.bossEffects();
+        char[][] nextEffects = nextWorld.bossEffects();
 
         // Gambar ulang kalau isi tile berubah atau player pindah dari/ke tile itu.
         for (int row = 0; row < nextSymbols.length; row++) {
             for (int col = 0; col < nextSymbols[row].length; col++) {
                 char nextSymbol = nextSymbols[row][col];
+                char nextEffect = nextEffects[row][col];
                 boolean hadPlayer = playerAt(displayedWorld.playerPosition(), row, col);
                 boolean hasPlayer = playerAt(nextWorld.playerPosition(), row, col);
-                if (displayedSymbols[row][col] != nextSymbol || hadPlayer != hasPlayer) {
-                    updateCell(cells[row][col], nextSymbol, hasPlayer);
+                if (displayedSymbols[row][col] != nextSymbol
+                        || displayedEffects[row][col] != nextEffect || hadPlayer != hasPlayer) {
+                    updateCell(cells[row][col], nextSymbol, nextEffect, hasPlayer);
                 }
             }
         }
@@ -386,7 +402,7 @@ public final class GuiRenderer extends JPanel {
         return position != null && position.row() == row + 1 && position.col() == col + 1;
     }
 
-    private void updateCell(JLabel cell, char symbol, boolean hasPlayer) {
+    private void updateCell(JLabel cell, char symbol, char effect, boolean hasPlayer) {
         // Lantai sama tembok cukup dibedain dari warnanya.
         String cellText = String.valueOf(symbol);
         if (symbol == '.' || symbol == '#') {
@@ -402,6 +418,8 @@ public final class GuiRenderer extends JPanel {
             case 'O' -> new Color(0xE9B8A6);
             case 'r' -> new Color(0xC8B4E2);
             case '*' -> new Color(0xFFC785);
+            case 'E' -> new Color(0xF4BEA4);
+            case 'L' -> new Color(0xEAB4C1);
             case 'b', 'f', 's', 'd', 'h' -> new Color(0xB7E2AE);
             default -> new Color(0xF9FCFC);
         };
@@ -419,6 +437,8 @@ public final class GuiRenderer extends JPanel {
             case 'O' -> "Pumped Bomb";
             case 'r' -> "Remote Bomb";
             case '*' -> "Explosion";
+            case 'E' -> "Enemy";
+            case 'L' -> "Leviathan";
             case 'b' -> "Bomb Up";
             case 'f' -> "Fire Up";
             case 's' -> "Speed Up";
@@ -428,8 +448,8 @@ public final class GuiRenderer extends JPanel {
         };
 
         if (hasPlayer) {
-            // Simbol bom tetep kelihatan pas baru dipasang di bawah player.
-            if (symbol == 'o' || symbol == 'O' || symbol == 'r') {
+            // Bom dan musuh masih bisa kelihatan di tile yang sama dengan player.
+            if (symbol == 'o' || symbol == 'O' || symbol == 'r' || symbol == 'E') {
                 cellText = "P " + symbol;
             } else {
                 cellText = "P";
@@ -438,6 +458,22 @@ public final class GuiRenderer extends JPanel {
                 }
             }
             tileName = "Player on " + tileName;
+        }
+
+        // Warning ditumpuk di atas tile, jadi player dan bomnya masih kelihatan.
+        if (effect == '!') {
+            cellText += "!";
+            tileColor = new Color(0xFFE28C);
+            tileName += ", boss warning";
+        } else if (effect == '~' || effect == 'u') {
+            if (effect == 'u') {
+                cellText += "u";
+                tileName += ", bubble";
+            } else {
+                cellText += "~";
+                tileName += ", boss attack";
+            }
+            tileColor = new Color(0x95C9E8);
         }
 
         cell.setText(cellText);
