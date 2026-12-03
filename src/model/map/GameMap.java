@@ -7,12 +7,18 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import model.block.Block;
+import model.block.DestructibleBlock;
+import model.block.ReinforcedBlock;
+import model.bomb.BlastReaction;
+import model.bomb.Bomb;
+import model.bomb.ExplosionMap;
+import model.tile.FloorTile;
 import model.tile.GateTile;
 import model.tile.SwitchTile;
 import model.tile.Tile;
 import util.Position;
 
-public class GameMap {
+public class GameMap implements ExplosionMap {
 
     private final int width;
     private final int height;
@@ -163,5 +169,46 @@ public class GameMap {
         Tile tile = getTile(position);
 
         return tile instanceof Block block && block.isActive();
+    }
+
+    @Override
+    public BlastReaction reactTo(Position position, Bomb source) {
+        if (!isInside(position)) {
+            return BlastReaction.STOP;
+        }
+
+        Tile tile = getTile(position);
+        if (tile == null) {
+            return BlastReaction.STOP;
+        }
+
+        if (!tile.blocksExplosion()) {
+            return BlastReaction.PASS;
+        }
+
+        if (tile instanceof DestructibleBlock) {
+            return BlastReaction.DESTROY_AND_STOP;
+        }
+
+        if (tile instanceof ReinforcedBlock && source.canBreakReinforced()) {
+            return BlastReaction.DESTROY_AND_STOP;
+        }
+
+        // Tembok dan gate tertutup menahan ledakan tanpa ikut hancur.
+        return BlastReaction.STOP;
+    }
+
+    @Override
+    public boolean canDropPowerUpAt(Position position) {
+        return getTile(position) instanceof DestructibleBlock;
+    }
+
+    @Override
+    public void destroyBlock(Position position) {
+        Tile tile = getTile(position);
+        if (tile instanceof DestructibleBlock || tile instanceof ReinforcedBlock) {
+            // Tile bekas blok jadi lantai supaya player bisa lewat dan ambil drop-nya.
+            setTile(position, new FloorTile(position));
+        }
     }
 }

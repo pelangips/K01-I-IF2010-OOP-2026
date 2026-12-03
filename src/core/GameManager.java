@@ -2,6 +2,7 @@ package core;
 
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 
 import core.command.Command;
@@ -37,12 +38,17 @@ public final class GameManager {
         stopGameLoop();
         world = new GameWorld(loadedMap);
         gameLoop = new GameLoop(world);
-        executor = Executors.newSingleThreadScheduledExecutor(task -> {
-            Thread gameThread = new Thread(task, "game-loop");
+        BombMapLoop bombMapLoop = new BombMapLoop(world);
+
+        // Input dan fuse punya tick masing-masing, akses world diatur lewat lock.
+        ThreadFactory threadFactory = Executors.defaultThreadFactory();
+        executor = Executors.newScheduledThreadPool(2, task -> {
+            Thread gameThread = threadFactory.newThread(task);
             gameThread.setDaemon(true);
             return gameThread;
         });
         executor.scheduleWithFixedDelay(gameLoop, 0, GameLoop.TICK_MILLIS, TimeUnit.MILLISECONDS);
+        executor.scheduleWithFixedDelay(bombMapLoop, 0, GameLoop.TICK_MILLIS, TimeUnit.MILLISECONDS);
         state = GameState.PLAYING;
     }
 
@@ -60,7 +66,7 @@ public final class GameManager {
 
     private void stopGameLoop() {
         if (executor != null) {
-            // Antrean ikut sesi lama, jadi inputnya ga kebawa pas start lagi.
+            // Kedua loop berhenti bareng supaya input dan bom ga kebawa ke sesi baru.
             executor.shutdownNow();
             executor = null;
             gameLoop = null;
