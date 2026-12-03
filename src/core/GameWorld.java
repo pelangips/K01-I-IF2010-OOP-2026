@@ -41,9 +41,20 @@ public final class GameWorld {
         Position playerSpawn = map.getPlayerSpawn();
         this.player = new Player(playerSpawn);
 
+        loadPlacedPowerUps();
+
         PowerUpSpawner powerUpSpawner = new PowerUpSpawner();
         reserveRemoteDetonator(powerUpSpawner);
         this.explosionHandler = new ExplosionHandler(map, powerUpSpawner);
+    }
+
+    private void loadPlacedPowerUps() {
+
+        currentMap.getPowerUpSpawns().forEach(
+            (position, type) -> {
+                powerUps.add(new PowerUp(position, type));
+            }
+        );
     }
 
     private void reserveRemoteDetonator(PowerUpSpawner powerUpSpawner) {
