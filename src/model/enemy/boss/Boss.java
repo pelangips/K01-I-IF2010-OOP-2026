@@ -81,11 +81,13 @@ public abstract class Boss extends Enemy {
 
     private void enterAttacking() {
         state = BossState.ATTACKING;
-        stateTimer = (currentAttack != null) ? currentAttack.getRemaining() : 0;    
+        stateTimer = (currentAttack != null) ? currentAttack.getRemaining() : 0;
+        onAttackStart(currentAttack);    
     }
 
     private void enterCooldown() {
-        boolean makesVulnerable = currentAttack != null && currentAttack.getPattern().makeBossVulnerable();
+        AttackInstance finished = currentAttack;
+        boolean makesVulnerable = finished != null && finished.getPattern().makeBossVulnerable();
         currentAttack = null;
         state = BossState.COOLDOWN;
         stateTimer = attackCooldown;
@@ -219,5 +221,9 @@ public abstract class Boss extends Enemy {
     public Set<Position> getActiveTargets() {
         return (currentAttack == null) ? Set.of() : currentAttack.getTargets();
     }
+
+    protected void onAttackStart(AttackInstance attack) {}
+
+    protected void onAttackEnd(AttackInstance finishedAttack) {}
 }
 
