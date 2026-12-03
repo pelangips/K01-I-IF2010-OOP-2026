@@ -73,8 +73,8 @@ Pastikan terminal berada di direktori utama (*root*) repository, lalu jalankan p
 - [ ] **F05** — Enemy (Patrol Enemy, Chase Enemy, & Boss Leviathan)
 - [ ] **F06** — Power-Up (Bomb Up, Fire Up, Speed Up, Remote Detonator, Heart)
 - [ ] **F07** — Map Type B: Blue Resort (Water Tile, Switch, Gate)
-- [ ] **F08** — Score & Perhitungan Bonus Akhir
-- [ ] **F09** — Game Flow (Main Menu, Game Loop Paralel, Pause, Game Over)
+- [x] **F08** — Score & Perhitungan Bonus Akhir
+- [x] **F09** — Game Flow (Main Menu, Game Loop Paralel, Pause, Game Over)
 
 ### Fitur Bonus
 - [ ] **B01** — Graphical User Interface (GUI)

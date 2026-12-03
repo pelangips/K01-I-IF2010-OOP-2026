@@ -6,13 +6,13 @@ import util.Position;
 
 public class TsunamiAttack implements AttackPattern {
     public static final double PHASE1_DURATION = 1.5;
-    public static final double PHASE2_DURATION = 2.0;
+    public static final double PHASE2_DURATION = PHASE1_DURATION;
 
     private void addFullRow(Set<Position> targets, int row, AttackContext context) {
-        if(row < 0 || row >= context.mapRows()) {
+        if(row < 1 || row > context.mapRows()) {
             return;
         }
-        for(int col = 0; col < context.mapCols(); col++) {
+        for(int col = 1; col <= context.mapCols(); col++) {
             Position pos = new Position(row, col);
             if(!pos.equals(context.bossPos())) {
                 targets.add(pos);
@@ -21,10 +21,10 @@ public class TsunamiAttack implements AttackPattern {
     }
 
     private void addFullCol(Set<Position> targets, int col, AttackContext context) {
-        if(col < 0 || col >= context.mapCols()) {
+        if(col < 1 || col > context.mapCols()) {
             return;
         }
-        for(int row = 0; row < context.mapRows(); row++) {
+        for(int row = 1; row <= context.mapRows(); row++) {
             Position pos = new Position(row, col);
             if(!pos.equals(context.bossPos())) {
                 targets.add(pos);
@@ -33,7 +33,7 @@ public class TsunamiAttack implements AttackPattern {
     }
 
     private int pickAdjacentIndex(int index, int maxLimit) {
-        if(index + 1 < maxLimit) {
+        if(index + 1 <= maxLimit) {
             return index + 1;
         }
         return index - 1;

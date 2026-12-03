@@ -6,9 +6,9 @@ import util.Position;
 
 public class TailSplashAttack implements AttackPattern {
     public static final int PHASE1_RADIUS = 1;
-    public static final int PHASE2_RADIUS = 2;
+    public static final int PHASE2_RADIUS = PHASE1_RADIUS;
     public static final double PHASE1_DURATION = 1.0;
-    public static final double PHASE2_DURATION = 1.25;
+    public static final double PHASE2_DURATION = 0.5;
 
     private int getRadius(int phase) {
         return (phase >= 2) ? PHASE2_RADIUS : PHASE1_RADIUS;

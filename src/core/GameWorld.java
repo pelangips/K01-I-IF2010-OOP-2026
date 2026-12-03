@@ -2,6 +2,8 @@ package core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 
 import exception.BombPlacementException;
@@ -11,6 +13,14 @@ import model.bomb.BombType;
 import model.bomb.Explosion;
 import model.bomb.ExplosionHandler;
 import model.bomb.ExplosionResult;
+import model.enemy.ChaseEnemy;
+import model.enemy.NormalEnemy;
+import model.enemy.PatrolEnemy;
+import model.enemy.boss.BossState;
+import model.enemy.boss.Leviathan;
+import model.enemy.boss.attack.AttackContext;
+import model.enemy.boss.attack.BubbleAttack;
+import model.enemy.projectile.Bubble;
 import model.entity.Player;
 import model.map.GameMap;
 import model.powerup.PowerUp;
@@ -22,28 +32,85 @@ import util.Position;
 
 public final class GameWorld {
 
+    private static final double NORMAL_ENEMY_SPEED = 2.0;
+    private static final Set<Position> CHASE_SPAWNS = Set.of(new Position(6, 3), new Position(9, 13));
+
+    // Koordinat ini ngikut map Blue Resort. Tiap rute mulai dari tile spawn-nya.
+    private static final Map<Position, List<Position>> PATROL_ROUTES = Map.of(
+        new Position(3, 12), List.of(
+            new Position(3, 12), new Position(3, 13), new Position(4, 13), new Position(4, 12)
+        ),
+        new Position(6, 3), List.of(
+            new Position(6, 3), new Position(6, 4), new Position(7, 4), new Position(7, 3)
+        ),
+        new Position(8, 7), List.of(
+            new Position(8, 7), new Position(8, 6), new Position(9, 6), new Position(9, 7)
+        ),
+        new Position(9, 2), List.of(
+            new Position(9, 2), new Position(9, 3), new Position(8, 3), new Position(8, 2)
+        ),
+        new Position(9, 13), List.of(
+            new Position(9, 13), new Position(9, 12), new Position(8, 12), new Position(8, 13)
+        )
+    );
+
     private final GameMap currentMap;
     private final Player player;
+    private final List<NormalEnemy> enemies = new ArrayList<>();
+    private Leviathan boss;
     private final ReentrantLock lock = new ReentrantLock();
     private final List<Bomb> bombs = new ArrayList<>();
     private final List<Explosion> explosions = new ArrayList<>();
     private final List<PowerUp> powerUps = new ArrayList<>();
     private final ExplosionHandler explosionHandler;
     private final GameTimer timer = new GameTimer();
+    private final ScoreManager scoreManager = new ScoreManager();
     private String message = "";
-
-    // Nilai awal sesuai dengan spesifikasi tubes
-    private final int score = 0;
 
     GameWorld(GameMap map) {
         this.currentMap = map;
 
         Position playerSpawn = map.getPlayerSpawn();
         this.player = new Player(playerSpawn);
+        createEnemies();
+
+        Position bossSpawn = map.getBossSpawn();
+        if (bossSpawn != null) {
+            boss = new Leviathan(bossSpawn);
+        }
 
         PowerUpSpawner powerUpSpawner = new PowerUpSpawner();
         reserveRemoteDetonator(powerUpSpawner);
         this.explosionHandler = new ExplosionHandler(map, powerUpSpawner);
+    }
+
+    private void createEnemies() {
+        for (Position spawn : currentMap.getEnemySpawns()) {
+            List<Position> route = findPatrolRoute(spawn);
+            if (CHASE_SPAWNS.contains(spawn)) {
+                enemies.add(new ChaseEnemy(spawn, NORMAL_ENEMY_SPEED, route));
+            } else {
+                enemies.add(new PatrolEnemy(spawn, NORMAL_ENEMY_SPEED, route));
+            }
+        }
+    }
+
+    private List<Position> findPatrolRoute(Position spawn) {
+        List<Position> route = PATROL_ROUTES.get(spawn);
+        if (route != null && route.stream().allMatch(this::canCross)) {
+            return route;
+        }
+
+        // Kalau config diganti, cari satu langkah yang masih bisa dipatroli dari spawn.
+        for (Direction direction : Direction.values()) {
+            Position next = spawn.translate(direction);
+            if (canCross(next) && !currentMap.getEnemySpawns().contains(next)
+                    && !next.equals(currentMap.getBossSpawn())
+                    && !next.equals(currentMap.getPlayerSpawn())) {
+                return List.of(spawn, next);
+            }
+        }
+        return List.of(spawn);
     }
 
     private void reserveRemoteDetonator(PowerUpSpawner powerUpSpawner) {
@@ -62,12 +129,13 @@ public final class GameWorld {
     public boolean movePlayer(Direction direction) {
         lock.lock();
         try {
-            if (!player.isAlive() || !player.tryMove(direction, this::canEnter)) {
+            if (!player.isAlive() || !player.tryMove(direction, this::tryEnterPlayerTile)) {
                 return false;
             }
 
             enterPlayerTile();
             applyExplosionDamage();
+            applyEnemyDamage();
             currentMap.retryPendingGateClosures(this::isOccupied);
             return true;
         } finally {
@@ -75,7 +143,24 @@ public final class GameWorld {
         }
     }
 
-    private boolean canEnter(Position position) {
+    private boolean tryEnterPlayerTile(Position position) {
+        if (!canCross(position)) {
+            return false;
+        }
+
+        if (hasEnemyAt(position)) {
+            damagePlayer();
+            return false;
+        }
+
+        if (position.equals(currentMap.getExit()) && !allEnemiesDefeated()) {
+            message = "Defeat all enemies and Leviathan to open the exit.";
+            return false;
+        }
+        return true;
+    }
+
+    private boolean canCross(Position position) {
         if (!currentMap.isInside(position)) {
             return false;
         }
@@ -96,7 +181,24 @@ public final class GameWorld {
 
     private boolean isOccupied(Position position) {
         return (player.isAlive() && player.getPosition().equals(position))
-            || hasActiveBombAt(position);
+            || hasActiveBombAt(position) || hasEnemyAt(position);
+    }
+
+    private boolean hasEnemyAt(Position position) {
+        if (boss != null && boss.isAlive() && boss.getPosition().equals(position)) {
+            return true;
+        }
+
+        for (NormalEnemy enemy : enemies) {
+            if (enemy.isAlive() && enemy.getPosition().equals(position)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean canEnemyEnter(Position position) {
+        return canCross(position) && !hasEnemyAt(position);
     }
 
     private void enterPlayerTile() {
@@ -122,7 +224,7 @@ public final class GameWorld {
                 return;
             }
 
-            Bomb bomb = player.placeBomb(this::canEnter);
+            Bomb bomb = player.placeBomb(this::canCross);
             bombs.add(bomb);
             message = "";
         } catch (BombPlacementException exception) {
@@ -181,12 +283,90 @@ public final class GameWorld {
         }
     }
 
-    boolean hasEnded() {
+    GameState checkResult() {
         lock.lock();
         try {
-            return timer.isTimeUp() || !player.isAlive();
+            if (timer.isTimeUp() || !player.isAlive()) {
+                return GameState.LOSE;
+            }
+            if (allEnemiesDefeated() && player.getPosition().equals(currentMap.getExit())) {
+                return GameState.WIN;
+            }
+            return GameState.PLAYING;
         } finally {
             lock.unlock();
+        }
+    }
+
+    private boolean allEnemiesDefeated() {
+        return enemies.isEmpty() && boss == null;
+    }
+
+    void updateEnemies(double deltaTime) {
+        lock.lock();
+        try {
+            for (NormalEnemy enemy : enemies) {
+                enemy.update(deltaTime);
+                if (enemy instanceof ChaseEnemy chaseEnemy) {
+                    chaseEnemy.act(player.getPosition(), this::canEnemyEnter);
+                } else if (enemy instanceof PatrolEnemy patrolEnemy) {
+                    patrolEnemy.act(this::canEnemyEnter);
+                }
+            }
+
+            if (boss != null) {
+                updateBoss(deltaTime);
+            }
+
+            // Musuh yang masuk area ledakan langsung kena di tick dia pindah.
+            applyExplosionDamage();
+            applyEnemyDamage();
+            currentMap.retryPendingGateClosures(this::isOccupied);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private void updateBoss(double deltaTime) {
+        BossState previousState = boss.getState();
+        boss.update(deltaTime);
+        if (boss.getState() == BossState.IDLE) {
+            AttackContext context = new AttackContext(
+                boss.getPosition(), boss.getDirection(), boss.getCurrentPhase(), player.getPosition(),
+                this::blocksBossAttack, currentMap.getHeight(), currentMap.getWidth()
+            );
+            boss.act(context);
+        } else if (previousState == BossState.ATTACKING && boss.getState() == BossState.ATTACKING) {
+            // Bubble baru dibuat pas warning selesai, jadi delta warning ga motong durasinya.
+            boss.updateProjectiles(deltaTime, this::blocksBossAttack);
+        }
+    }
+
+    private boolean blocksBossAttack(Position position) {
+        return !currentMap.isInside(position) || currentMap.hasActiveBlockAt(position);
+    }
+
+    private void applyEnemyDamage() {
+        if (!player.isAlive() || player.isInvulnerable()) {
+            return;
+        }
+
+        Position playerPosition = player.getPosition();
+        if (hasEnemyAt(playerPosition) || (boss != null && boss.checkAttackHit(playerPosition))) {
+            damagePlayer();
+        }
+    }
+
+    private void damagePlayer() {
+        player.takeDamage(1);
+        respawnPlayer();
+    }
+
+    private void respawnPlayer() {
+        if (player.isRespawnPending()) {
+            // Respawn langsung ngasih invulnerability, termasuk kalau beberapa serangan numpuk.
+            player.respawn(position -> canCross(position) && !hasEnemyAt(position));
+            enterPlayerTile();
         }
     }
 
@@ -223,22 +403,38 @@ public final class GameWorld {
     }
 
     private void applyExplosionDamage() {
-        if (!player.isAlive() || player.isInvulnerable()) {
-            return;
+        for (Explosion explosion : explosions) {
+            explosionHandler.applyDamage(explosion, enemies);
+            // Baru catat hit saat boss rentan, biar ledakan aktif masih bisa kena pas cooldown mulai.
+            if (boss != null && boss.isVulnerable()) {
+                explosionHandler.applyDamage(explosion, List.of(boss));
+            }
+
+            if (player.isAlive() && !player.isInvulnerable()) {
+                explosionHandler.applyDamage(explosion, List.of(player));
+                respawnPlayer();
+            }
+        }
+        removeDefeatedEnemies();
+    }
+
+    private void removeDefeatedEnemies() {
+        boolean wasExitLocked = !allEnemiesDefeated();
+        for (NormalEnemy enemy : enemies) {
+            if (!enemy.isAlive()) {
+                scoreManager.addScore(enemy.getScoreValue());
+            }
+        }
+        // Hapus setelah poin dicatat supaya musuh yang sama ga dihitung di tick berikutnya.
+        enemies.removeIf(enemy -> !enemy.isAlive());
+
+        if (boss != null && !boss.isAlive()) {
+            scoreManager.addScore(boss.getScoreValue());
+            boss = null;
         }
 
-        for (Explosion explosion : explosions) {
-            explosionHandler.applyDamage(explosion, List.of(player));
-            if (player.isRespawnPending()) {
-                // Respawn langsung ngasih invulnerability, termasuk kalau chain-nya numpuk.
-                player.respawn(this::canEnter);
-                enterPlayerTile();
-                return;
-            }
-
-            if (!player.isAlive()) {
-                return;
-            }
+        if (wasExitLocked && allEnemiesDefeated()) {
+            message = "All enemies defeated. Reach the exit.";
         }
     }
 
@@ -254,6 +450,12 @@ public final class GameWorld {
             for (Bomb bomb : bombs) {
                 writeSymbol(symbols, bomb.getPosition(), bomb.getSymbol());
             }
+            for (NormalEnemy enemy : enemies) {
+                writeSymbol(symbols, enemy.getPosition(), enemy.getSymbol());
+            }
+            if (boss != null) {
+                writeSymbol(symbols, boss.getPosition(), boss.getSymbol());
+            }
             for (Explosion explosion : explosions) {
                 for (Position position : explosion.getAffectedTiles()) {
                     writeSymbol(symbols, position, explosion.getSymbol());
@@ -263,13 +465,39 @@ public final class GameWorld {
             Position playerPosition = player.isAlive() ? player.getPosition() : null;
             int bombCapacity = player.getBombCapacity();
             return new WorldSnapshot(
-                symbols, playerPosition, player.getLives(), score, timer.getRemainingSeconds(),
+                symbols, copyBossEffects(), playerPosition, player.getLives(),
+                scoreManager.getScore(), timer.getRemainingSeconds(),
                 player.getSelectedBombType(), bombCapacity - player.getActiveBombs(),
-                bombCapacity, message
+                bombCapacity, boss == null ? 0 : boss.getHealth(),
+                boss != null && boss.isVulnerable(), message
             );
         } finally {
             lock.unlock();
         }
+    }
+
+    private char[][] copyBossEffects() {
+        char[][] effects = new char[currentMap.getHeight()][currentMap.getWidth()];
+        if (boss == null) {
+            return effects;
+        }
+
+        if (boss.getState() == BossState.WARNING) {
+            for (Position position : boss.getActiveTargets()) {
+                writeSymbol(effects, position, '!');
+            }
+        } else if (boss.getState() == BossState.ATTACKING) {
+            if (boss.getCurrentAttack().getPattern() instanceof BubbleAttack) {
+                for (Bubble bubble : boss.getActiveBubbles()) {
+                    writeSymbol(effects, bubble.getPosition(), 'u');
+                }
+            } else {
+                for (Position position : boss.getActiveTargets()) {
+                    writeSymbol(effects, position, '~');
+                }
+            }
+        }
+        return effects;
     }
 
     public char[][] copyMapSymbols() {
@@ -294,7 +522,24 @@ public final class GameWorld {
     }
 
     public int getScore() {
-        return score;
+        lock.lock();
+        try {
+            return scoreManager.getScore();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public int getFinalScore(GameState result) {
+        lock.lock();
+        try {
+            if (result == GameState.WIN) {
+                return scoreManager.computeFinalScore(player.getLives(), timer.getRemainingSeconds());
+            }
+            return scoreManager.getScore();
+        } finally {
+            lock.unlock();
+        }
     }
 
     public int getRemainingSeconds() {
