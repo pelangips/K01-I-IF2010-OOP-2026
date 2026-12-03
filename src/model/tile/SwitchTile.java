@@ -26,6 +26,7 @@ public class SwitchTile extends Tile {
         observers.remove(observer);
     }
 
+    // Iterasi salinan daftar gate agar notifikasi tetap aman jika daftar observer berubah.
     public void notifyObservers() {
         for (SwitchObserver observer :
                 new ArrayList<>(observers)) {

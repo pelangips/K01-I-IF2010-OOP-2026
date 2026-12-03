@@ -19,6 +19,7 @@ public class DestructibleBlock extends Block {
         return true;
     }
 
+    // Blok yang sudah hancur digambar sebagai lantai sampai map mengganti tile-nya.
     @Override
     public char getSymbol() {
         return active ? 'D' : '.';

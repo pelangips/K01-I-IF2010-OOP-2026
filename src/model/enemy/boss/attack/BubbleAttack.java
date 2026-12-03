@@ -64,6 +64,7 @@ public class BubbleAttack implements AttackPattern {
         Position primary = context.playerPos();
         targets.add(primary);
 
+        // Di fase kedua, cari target tambahan yang terpisah dan masih dalam jangkauan gelembung.
         if(context.phase() >= 2) {
             Position secondary = findSecondaryTarget(primary, context);
             if(secondary != null) {

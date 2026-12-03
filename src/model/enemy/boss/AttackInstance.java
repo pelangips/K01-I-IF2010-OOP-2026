@@ -27,6 +27,7 @@ public class AttackInstance {
             throw new IllegalArgumentException("Durasi serangan harus lebih dari 0");
         }
         this.pattern = pattern;
+        // Salin tile target dan peringatan saat serangan disiapkan agar keduanya tetap terkunci.
         this.targets = (targets == null) ? Set.of() : Set.copyOf(targets);
         this.warningTiles = (warningTiles == null) ? Set.of() : Set.copyOf(warningTiles);
         this.direction = direction;

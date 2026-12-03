@@ -96,6 +96,7 @@ public abstract class Projectile {
 
         moveCooldown -= deltaTime;
         double stepInterval = 1.0 / speed;
+        // Cek penghalang di setiap petak meskipun satu tick mencakup beberapa langkah.
         while(active && moveCooldown <= 0) {
             moveCooldown += stepInterval;
             Position next = computeNexPosition();

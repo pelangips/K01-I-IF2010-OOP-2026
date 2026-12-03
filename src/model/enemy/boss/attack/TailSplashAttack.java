@@ -34,6 +34,7 @@ public class TailSplashAttack implements AttackPattern {
         Position bossPos = context.bossPos();
         int radius = getRadius(context.phase());
 
+        // Hitung petak di sekeliling Leviathan, termasuk diagonal, dengan posisi boss sebagai pusat.
         for(int dr = -radius; dr <= radius; dr++) {
             for(int dc = -radius; dc <= radius; dc++) {
                 if(dr == 0 && dc == 0) {

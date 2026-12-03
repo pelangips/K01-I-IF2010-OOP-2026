@@ -35,5 +35,6 @@ public abstract class Block extends Tile {
      * Handles an explosion hitting this block.
      * Returns true if the block was destroyed.
      */
+    // Setiap jenis blok menentukan sendiri apakah sumber ledakan bisa menghancurkannya.
     public abstract boolean onExplosionHit(Explosion explosion);
 }

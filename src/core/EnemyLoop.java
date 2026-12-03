@@ -11,6 +11,7 @@ final class EnemyLoop implements Runnable {
 
     @Override
     public void run() {
+        // Waktu dipisah dari loop lain karena gerak musuh dan serangan boss punya tick sendiri.
         long now = System.nanoTime();
         double deltaTime = (now - lastTickNanos) / 1_000_000_000.0;
         lastTickNanos = now;

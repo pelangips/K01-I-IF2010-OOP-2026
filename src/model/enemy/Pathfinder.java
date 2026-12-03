@@ -25,6 +25,7 @@ public final class Pathfinder {
         if (from == null || to == null || from.equals(to)) {
             return Optional.empty();
         }
+        // BFS menyimpan tile asal tiap langkah agar cukup mengembalikan satu langkah menuju target.
         Queue<Position> queue = new ArrayDeque<>();
         Map<Position, Position> cameFrom = new HashMap<>();
 

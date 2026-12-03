@@ -31,6 +31,7 @@ public class Player extends MovableEntity implements Damageable {
     public static final double MAX_SPEED_BONUS = 1.0; // maks +100%
 
     private int lives = START_LIVES;
+    // Pisahkan jumlah nyawa yang hilang dari sisa nyawa karena Heart bisa menambahkannya kembali.
     private int livesLost;
     private int bombCapacity = START_BOMB_CAPACITY;
     private int activeBombs = 0;

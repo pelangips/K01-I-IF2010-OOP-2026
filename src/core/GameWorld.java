@@ -137,6 +137,7 @@ public final class GameWorld {
                 return false;
             }
 
+            // Catat langkah setelah gerak berhasil supaya menabrak penghalang tidak memicu suara.
             playerSteps++;
             enterPlayerTile();
             applyExplosionDamage();

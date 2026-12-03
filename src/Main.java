@@ -21,6 +21,7 @@ public class Main {
             window.setContentPane(renderer);
 
             window.pack();
+            // Tambahkan ukuran bingkai agar ruang minimum untuk papan dan HUD tetap cukup.
             Dimension minimum = renderer.getMinimumSize();
             Insets frame = window.getInsets();
             window.setMinimumSize(new Dimension(minimum.width + frame.left + frame.right,

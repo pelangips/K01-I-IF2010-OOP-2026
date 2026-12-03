@@ -8,6 +8,7 @@ public class ExitTile extends Tile {
         super(position);
     }
 
+    // Secara fisik tile dapat dilewati. Syarat membuka pintu diperiksa oleh GameWorld.
     @Override
     public boolean isWalkable() {
         return true;

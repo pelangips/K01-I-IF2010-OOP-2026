@@ -64,6 +64,7 @@ public abstract class Boss extends Enemy {
         if (usable.isEmpty()) {
             return null;
         }
+        // Sisihkan serangan sebelumnya hanya kalau masih ada pola lain yang bisa dipilih.
         if(usable.size() > 1 && lastAttack != null) {
            usable.remove(lastAttack);
         }

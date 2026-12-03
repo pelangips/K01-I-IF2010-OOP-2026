@@ -39,6 +39,7 @@ final class GameLoop implements Runnable {
             return;
         }
 
+        // Proses tap dan aksi lain dari antrean dulu supaya gerak yang ditahan tidak menghambat input.
         Command command = commands.poll();
         if (command != null) {
             command.execute(world);

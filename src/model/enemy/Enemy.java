@@ -20,6 +20,7 @@ public abstract class Enemy extends MovableEntity implements Damageable {
         this.scoreValue = scoreValue;
     }
 
+    // Nonaktifkan musuh saat HP habis agar tidak bergerak atau terkena hit lagi.
     @Override
     public void takeDamage(int amount) {
         if (!isAlive() || amount <= 0) {
