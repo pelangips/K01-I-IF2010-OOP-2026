@@ -28,8 +28,10 @@ final class GameLoop implements Runnable {
         double deltaTime = (now - lastTickNanos) / 1_000_000_000.0;
         lastTickNanos = now;
 
-        // Cooldown tetap berkurang walaupun lagi ga ada tombol yang ditekan.
-        world.updatePlayer(deltaTime);
+        // Timer dan cooldown tetep jalan walaupun ga ada input.
+        if (!world.updatePlayerAndTimer(deltaTime)) {
+            return;
+        }
 
         Command command = commands.poll();
         if (command != null) {

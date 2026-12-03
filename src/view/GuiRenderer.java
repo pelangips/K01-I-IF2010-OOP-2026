@@ -77,6 +77,15 @@ public final class GuiRenderer extends JPanel {
         bindCommand("2", new SelectBombCommand(BombType.PUMPED));
         bindCommand("3", new SelectBombCommand(BombType.REMOTE));
         bindCommand("Q", new DetonateCommand());
+
+        // Esc diproses pas dilepas supaya ditahan sekali ga bolak-balik pause/resume.
+        movementKeys.put(KeyStroke.getKeyStroke("released ESCAPE"), "togglePause");
+        getActionMap().put("togglePause", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                togglePause();
+            }
+        });
     }
 
     private void bindCommand(String key, Command command) {
@@ -94,10 +103,11 @@ public final class GuiRenderer extends JPanel {
         stopBoardTimer();
         displayedWorld = null;
         removeAll();
-        if (gameManager.getState() == GameState.MENU) {
-            showMenu();
-        } else {
-            showWorld(gameManager.getWorld());
+        switch (gameManager.getState()) {
+            case MENU -> showMenu();
+            case PLAYING -> showWorld(gameManager.getWorld());
+            case PAUSED -> showPauseMenu();
+            case LOSE -> showGameOver();
         }
 
         revalidate();
@@ -118,51 +128,152 @@ public final class GuiRenderer extends JPanel {
     }
 
     private void showMenu() {
-        // Menu utama game, ditampilkan pas game baru dibuka atau kalo pemain balik ke menu.
-        JPanel menu = new JPanel(new GridLayout(3, 1, 0, 16));
-        menu.setOpaque(false);
-
-        // Judul game ditampilkan di atas menu.
-        JLabel title = new JLabel("Nangor Blast", SwingConstants.CENTER);
-        title.setForeground(TEXT);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 46f));
-        menu.add(title);
-
-        // Tombol Start Game dan Exit ditampilkan di bawah judul.
         JButton startButton = new JButton("Start Game");
         startButton.addActionListener(event -> startGame());
-        menu.add(buttonRow(startButton, FlowLayout.CENTER));
 
-        // Tombol Exit ditampilkan di bawah tombol Start Game.
+        JButton helpButton = new JButton("How to Play");
+        helpButton.addActionListener(event -> showHowToPlay());
+
         JButton exitButton = new JButton("Exit");
         exitButton.addActionListener(event -> onExit.run());
-        menu.add(buttonRow(exitButton, FlowLayout.CENTER));
 
-        // Menu ditempatkan di tengah panel utama supaya terlihat rapi.
+        showOptions("Nangor Blast", "", startButton, helpButton, exitButton);
+    }
+
+    private void showPauseMenu() {
+        JButton resumeButton = new JButton("Resume");
+        resumeButton.addActionListener(event -> togglePause());
+
+        int remainingSeconds = gameManager.getWorld().getRemainingSeconds();
+        String timeLeft = "Time left " + formatTime(remainingSeconds);
+        showOptions("Paused", timeLeft, resumeButton, restartButton(), mainMenuButton());
+    }
+
+    private void showGameOver() {
+        WorldSnapshot world = gameManager.getWorld().snapshot();
+        String reason = world.remainingSeconds() == 0 ? "Time's up." : "No lives left.";
+        String result = reason + " Final score " + world.score();
+        showOptions("Game Over", result, restartButton(), mainMenuButton());
+    }
+
+    private void showOptions(String title, String details, JButton... buttons) {
+        JPanel menu = new JPanel(new BorderLayout(0, 16));
+        menu.setOpaque(false);
+        menu.add(heading(title), BorderLayout.NORTH);
+
+        JPanel options = new JPanel(new GridLayout(0, 1, 0, 8));
+        options.setOpaque(false);
+
+        if (!details.isEmpty()) {
+            JLabel description = new JLabel(details, SwingConstants.CENTER);
+            description.setForeground(TEXT);
+            options.add(description);
+        }
+
+        for (JButton button : buttons) {
+            options.add(buttonRow(button, FlowLayout.CENTER));
+        }
+
+        menu.add(options, BorderLayout.CENTER);
+        showCentered(menu);
+
+        // Panel perlu terpasang dulu supaya tombol pertama bisa nerima fokus keyboard.
+        SwingUtilities.invokeLater(buttons[0]::requestFocusInWindow);
+    }
+
+    private void showHowToPlay() {
+        removeAll();
+        JPanel help = new JPanel(new BorderLayout(0, 16));
+        help.setOpaque(false);
+        help.add(heading("How to Play"), BorderLayout.NORTH);
+
+        JPanel instructions = new JPanel(new GridLayout(0, 1, 0, 8));
+        instructions.setOpaque(false);
+
+        String[] lines = {
+            "Defeat the enemies and boss, then reach the exit.",
+            "Arrow keys or WASD  -  Move",
+            "B  -  Place a bomb",
+            "1 / 2 / 3  -  Select Normal / Pumped / Remote Bomb",
+            "Q  -  Detonate your active Remote Bombs",
+            "Esc  -  Pause or resume",
+            "Collect a Remote Detonator to unlock Remote Bomb."
+        };
+
+        for (String line : lines) {
+            JLabel instruction = new JLabel(line);
+            instruction.setForeground(TEXT);
+            instructions.add(instruction);
+        }
+
+        JButton backButton = mainMenuButton();
+        help.add(instructions, BorderLayout.CENTER);
+        help.add(buttonRow(backButton, FlowLayout.CENTER), BorderLayout.SOUTH);
+        showCentered(help);
+        revalidate();
+        repaint();
+        SwingUtilities.invokeLater(backButton::requestFocusInWindow);
+    }
+
+    private JLabel heading(String text) {
+        JLabel title = new JLabel(text, SwingConstants.CENTER);
+        title.setForeground(TEXT);
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 42f));
+        return title;
+    }
+
+    private void showCentered(JPanel panel) {
         JPanel center = new JPanel(new GridBagLayout());
         center.setOpaque(false);
-        center.add(menu);
+        center.add(panel);
         add(center, BorderLayout.CENTER);
+    }
 
-        // Fokus diatur setelah panel terpasang supaya Start bisa dipilih lewat keyboard.
-        SwingUtilities.invokeLater(startButton::requestFocusInWindow);
+    private JButton restartButton() {
+        JButton button = new JButton("Restart");
+        button.addActionListener(event -> {
+            try {
+                gameManager.restart();
+                render();
+            } catch (InvalidMapException exception) {
+                showMapError("Cannot restart Blue Resort", exception);
+            }
+        });
+        return button;
+    }
+
+    private JButton mainMenuButton() {
+        JButton button = new JButton("Main Menu");
+        button.addActionListener(event -> {
+            gameManager.backToMenu();
+            render();
+        });
+        return button;
+    }
+
+    private void togglePause() {
+        GameState state = gameManager.getState();
+        if (state == GameState.PLAYING) {
+            gameManager.pause();
+        } else if (state == GameState.PAUSED) {
+            gameManager.resume();
+        } else {
+            return;
+        }
+        render();
     }
 
     private void startGame() {
         try {
-            // Game Start.
             gameManager.startGame(MAP_PATH);
             render();
         } catch (InvalidMapException exception) {
-
-            // Kalo map ga valid, tampilkan pesan error dan balik ke menu.
-            JOptionPane.showMessageDialog(
-                this,
-                exception.getMessage(),
-                "Cannot start Blue Resort",
-                JOptionPane.ERROR_MESSAGE
-            );
+            showMapError("Cannot start Blue Resort", exception);
         }
+    }
+
+    private void showMapError(String title, InvalidMapException exception) {
+        JOptionPane.showMessageDialog(this, exception.getMessage(), title, JOptionPane.ERROR_MESSAGE);
     }
 
     private void showWorld(GameWorld world) {
@@ -213,22 +324,23 @@ public final class GuiRenderer extends JPanel {
         add(board, BorderLayout.CENTER);
 
 
-        // Tombol Main Menu ditampilkan di bawah gamemap, supaya pemain bisa balik ke menu utama kapan aja
-        JButton menuButton = new JButton("Main Menu");
-        menuButton.addActionListener(event -> {
-            gameManager.backToMenu();
-            render();
-        });
+        JButton pauseButton = new JButton("Pause");
+        pauseButton.addActionListener(event -> togglePause());
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
-        footer.add(menuButton, BorderLayout.WEST);
-        JLabel controls = new JLabel("Arrows/WASD: move   B: place   1/2/3: select   Q: detonate");
+        footer.add(pauseButton, BorderLayout.WEST);
+        JLabel controls = new JLabel("Arrows/WASD: move   B: place   1/2/3: select   Q: detonate   Esc: pause");
         controls.setForeground(TEXT);
         footer.add(controls, BorderLayout.EAST);
         add(footer, BorderLayout.SOUTH);
-        menuButton.requestFocusInWindow();
+        pauseButton.requestFocusInWindow();
 
         boardTimer = new Timer(BOARD_REFRESH_MILLIS, event -> {
+            if (gameManager.getState() != GameState.PLAYING) {
+                render();
+                return;
+            }
+
             WorldSnapshot nextWorld = world.snapshot();
             updateBoard(cells, nextWorld);
             updateHud(hud, message, nextWorld);
@@ -238,15 +350,19 @@ public final class GuiRenderer extends JPanel {
     }
 
     private void updateHud(JLabel hud, JLabel message, WorldSnapshot world) {
-        int minutes = world.remainingSeconds() / 60;
-        int seconds = world.remainingSeconds() % 60;
         String statusText = String.format(
-            "Lives %d    Score %d    Time %d:%02d    Bomb %s (%d/%d)",
-            world.lives(), world.score(), minutes, seconds,
+            "Lives %d    Score %d    Time %s    Bomb %s (%d/%d)",
+            world.lives(), world.score(), formatTime(world.remainingSeconds()),
             world.selectedBombType(), world.availableBombs(), world.bombCapacity()
         );
         hud.setText(statusText);
         message.setText(world.message().isEmpty() ? " " : world.message());
+    }
+
+    private String formatTime(int remainingSeconds) {
+        int minutes = remainingSeconds / 60;
+        int seconds = remainingSeconds % 60;
+        return String.format("%d:%02d", minutes, seconds);
     }
 
     private void updateBoard(JLabel[][] cells, WorldSnapshot nextWorld) {

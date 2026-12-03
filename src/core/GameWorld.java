@@ -29,11 +29,11 @@ public final class GameWorld {
     private final List<Explosion> explosions = new ArrayList<>();
     private final List<PowerUp> powerUps = new ArrayList<>();
     private final ExplosionHandler explosionHandler;
+    private final GameTimer timer = new GameTimer();
     private String message = "";
 
     // Nilai awal sesuai dengan spesifikasi tubes
     private final int score = 0;
-    private final int remainingSeconds = 300;
 
     GameWorld(GameMap map) {
         this.currentMap = map;
@@ -166,10 +166,25 @@ public final class GameWorld {
         }
     }
 
-    void updatePlayer(double deltaTime) {
+    boolean updatePlayerAndTimer(double deltaTime) {
         lock.lock();
         try {
+            timer.tick(deltaTime);
+            if (timer.isTimeUp() || !player.isAlive()) {
+                return false;
+            }
+
             player.update(deltaTime);
+            return true;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    boolean hasEnded() {
+        lock.lock();
+        try {
+            return timer.isTimeUp() || !player.isAlive();
         } finally {
             lock.unlock();
         }
@@ -222,7 +237,6 @@ public final class GameWorld {
             }
 
             if (!player.isAlive()) {
-                message = "No lives left. Return to Main Menu to start again.";
                 return;
             }
         }
@@ -249,7 +263,7 @@ public final class GameWorld {
             Position playerPosition = player.isAlive() ? player.getPosition() : null;
             int bombCapacity = player.getBombCapacity();
             return new WorldSnapshot(
-                symbols, playerPosition, player.getLives(), score, remainingSeconds,
+                symbols, playerPosition, player.getLives(), score, timer.getRemainingSeconds(),
                 player.getSelectedBombType(), bombCapacity - player.getActiveBombs(),
                 bombCapacity, message
             );
@@ -284,6 +298,11 @@ public final class GameWorld {
     }
 
     public int getRemainingSeconds() {
-        return remainingSeconds;
+        lock.lock();
+        try {
+            return timer.getRemainingSeconds();
+        } finally {
+            lock.unlock();
+        }
     }
 }

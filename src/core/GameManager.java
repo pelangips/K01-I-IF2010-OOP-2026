@@ -17,6 +17,7 @@ public final class GameManager {
 
     private GameState state = GameState.MENU;
     private GameWorld world;
+    private String currentMapPath;
     private GameLoop gameLoop;
     private ScheduledExecutorService executor;
 
@@ -27,7 +28,7 @@ public final class GameManager {
         return INSTANCE;
     }
 
-    public void startGame(String mapPath) throws InvalidMapException {
+    public synchronized void startGame(String mapPath) throws InvalidMapException {
         MapLoader mapLoader = new MapLoader();
         GameMap loadedMap = mapLoader.load(mapPath);
 
@@ -35,36 +36,82 @@ public final class GameManager {
         MapValidator mapValidator = new MapValidator();
         mapValidator.validate(loadedMap);
 
-        stopGameLoop();
+        stopGameLoops();
         world = new GameWorld(loadedMap);
-        gameLoop = new GameLoop(world);
+        currentMapPath = mapPath;
+        startGameLoops();
+    }
+
+    public synchronized void pause() {
+        if (state == GameState.PLAYING) {
+            state = GameState.PAUSED;
+            stopGameLoops();
+        }
+    }
+
+    public synchronized void resume() {
+        if (state == GameState.PAUSED) {
+            // Loop dibikin ulang biar delta tick-nya ga ngitung waktu selama pause.
+            startGameLoops();
+        }
+    }
+
+    public synchronized void restart() throws InvalidMapException {
+        if (world != null) {
+            startGame(currentMapPath);
+        }
+    }
+
+    private void startGameLoops() {
+        GameLoop playerLoop = new GameLoop(world);
         BombMapLoop bombMapLoop = new BombMapLoop(world);
 
         // Input dan fuse punya tick masing-masing, akses world diatur lewat lock.
         ThreadFactory threadFactory = Executors.defaultThreadFactory();
-        executor = Executors.newScheduledThreadPool(2, task -> {
+        ScheduledExecutorService runningExecutor = Executors.newScheduledThreadPool(2, task -> {
             Thread gameThread = threadFactory.newThread(task);
             gameThread.setDaemon(true);
             return gameThread;
         });
-        executor.scheduleWithFixedDelay(gameLoop, 0, GameLoop.TICK_MILLIS, TimeUnit.MILLISECONDS);
-        executor.scheduleWithFixedDelay(bombMapLoop, 0, GameLoop.TICK_MILLIS, TimeUnit.MILLISECONDS);
+        executor = runningExecutor;
+        gameLoop = playerLoop;
         state = GameState.PLAYING;
+
+        runningExecutor.scheduleWithFixedDelay(
+            () -> runTick(runningExecutor, playerLoop), 0, GameLoop.TICK_MILLIS, TimeUnit.MILLISECONDS
+        );
+        runningExecutor.scheduleWithFixedDelay(
+            () -> runTick(runningExecutor, bombMapLoop), 0, GameLoop.TICK_MILLIS, TimeUnit.MILLISECONDS
+        );
     }
 
-    public void enqueueCommand(Command command) {
+    private synchronized void runTick(ScheduledExecutorService runningExecutor, Runnable loop) {
+        // Pause dan tick gantian masuk, dan task lama ga boleh jalan setelah resume.
+        if (state != GameState.PLAYING || executor != runningExecutor) {
+            return;
+        }
+
+        loop.run();
+        if (world.hasEnded()) {
+            state = GameState.LOSE;
+            stopGameLoops();
+        }
+    }
+
+    public synchronized void enqueueCommand(Command command) {
         if (state == GameState.PLAYING) {
             gameLoop.enqueue(command);
         }
     }
 
-    public void backToMenu() {
-        stopGameLoop();
+    public synchronized void backToMenu() {
+        stopGameLoops();
         world = null;
+        currentMapPath = null;
         state = GameState.MENU;
     }
 
-    private void stopGameLoop() {
+    private void stopGameLoops() {
         if (executor != null) {
             // Kedua loop berhenti bareng supaya input dan bom ga kebawa ke sesi baru.
             executor.shutdownNow();
@@ -73,11 +120,11 @@ public final class GameManager {
         }
     }
 
-    public GameState getState() {
+    public synchronized GameState getState() {
         return state;
     }
 
-    public GameWorld getWorld() {
+    public synchronized GameWorld getWorld() {
         return world;
     }
 }
