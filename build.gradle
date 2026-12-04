@@ -10,6 +10,7 @@ repositories {
 dependencies {
     implementation 'org.slf4j:slf4j-api:2.0.16'
     implementation 'org.slf4j:slf4j-simple:2.0.16'
+    implementation 'com.googlecode.lanterna:lanterna:3.1.2'
 }
 
 sourceSets {
@@ -30,4 +31,10 @@ processResources {
         // Efek suara ikut JAR. Musik demo tetap dibaca dari file lokal.
         include '**/*.png', '**/*.ttf', 'fonts/OFL.txt', 'soundtrack/sfx/*.wav'
     }
+}
+
+// Forward keyboard input from the invoking terminal to the CLI (Lanterna).
+// This also enables interactive play from the VS Code Integrated Terminal.
+tasks.named('run', JavaExec) {
+    standardInput = System.in
 }

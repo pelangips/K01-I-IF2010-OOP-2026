@@ -7,7 +7,8 @@ Pemrograman Berorientasi Objek 2026.
 Kelompok mengimplementasikan **Map Type B: Blue Resort**, dengan
 lingkungan khusus berupa *Water Tile*, *Switch*, dan *Gate*, serta Boss
 bernama **Leviathan**. Aplikasi menggunakan antarmuka grafis berbasis
-Java Swing.
+Java Swing sebagai frontend utama, dengan CLI sebagai frontend alternatif.
+Map Maker tetap hanya tersedia melalui GUI.
 
 ## Daftar Isi
 
@@ -60,8 +61,10 @@ Kontrol berikut tersedia ketika permainan sedang berjalan.
 | `2`                                  | Memilih Pumped Bomb                               |
 | `3`                                  | Memilih Remote Bomb (memerlukan Remote Detonator) |
 | `Q`                                  | Meledakkan Remote Bomb yang masih aktif           |
-| `Esc`                                | Pause atau melanjutkan permainan                  |
+| `Esc`                                | Pause saat bermain                                 |
 | Berjalan ke arah bom yang diam       | Menendang bom (Bomb Kick)                         |
+
+Saat permainan dijeda, tekan `Enter` atau `P` untuk Resume, `R` untuk Restart, atau `M` untuk kembali ke Main Menu. Pada layar Win/Lose, tekan `R` untuk Restart, `M` untuk kembali ke menu, atau `Q` untuk keluar.
 
 Tujuan permainan adalah mengalahkan seluruh Normal Enemy dan Boss
 Leviathan, kemudian mencapai Exit.
@@ -106,7 +109,7 @@ spawn, atau Power-Up.
 
 ## Map Maker
 
-Map Maker dapat dibuka melalui tombol **Map Maker** pada Main Menu.
+Map Maker tetap menggunakan GUI Swing. Dari CLI, pilih opsi `G` untuk membuka GUI, lalu pilih tombol **Map Maker** pada Main Menu. Map Maker juga dapat langsung dibuka dengan menjalankan aplikasi menggunakan argumen `--gui`.
 
 Alur penggunaan:
 
@@ -131,7 +134,8 @@ config/custom_map.txt
 - **JDK:** Java 17 atau lebih baru (JDK 21 direkomendasikan)
 - **Build tool:** Gradle Wrapper (versi Gradle ditentukan oleh
   `gradle/wrapper/gradle-wrapper.properties`)
-- **GUI:** Java Swing
+- **CLI:** Lanterna 3.1.2 untuk input keyboard dan rendering terminal real-time
+- **GUI:** Java Swing (bonus B01)
 - **Logging:** SLF4J
 - **Audio:** Java Sound API
 
@@ -145,22 +149,30 @@ seperti `config/blue_resort.txt` dapat ditemukan.
 
 ### Windows (Command Prompt atau PowerShell)
 
+Perintah berikut juga dapat dijalankan langsung dari **VS Code → Terminal → New Terminal**. Pastikan terminal berada di direktori utama repository.
+
 Build:
 
 ``` bat
-gradlew.bat build
+.\gradlew.bat build
 ```
 
-Menjalankan aplikasi:
+Menjalankan aplikasi dalam mode GUI (default):
 
 ``` bat
-gradlew.bat run
+.\gradlew.bat run
+```
+
+Menjalankan CLI melalui terminal (frontend alternatif):
+
+``` bat
+.\gradlew.bat run --args="--cli"
 ```
 
 Membersihkan hasil build:
 
 ``` bat
-gradlew.bat clean
+.\gradlew.bat clean
 ```
 
 ### Linux / macOS
@@ -171,10 +183,16 @@ Build:
 ./gradlew build
 ```
 
-Menjalankan aplikasi:
+Menjalankan aplikasi dalam mode GUI (default):
 
 ``` bash
 ./gradlew run
+```
+
+Menjalankan CLI melalui terminal (frontend alternatif):
+
+``` bash
+./gradlew run --args="--cli"
 ```
 
 Membersihkan hasil build:
@@ -186,6 +204,8 @@ Membersihkan hasil build:
 Jika menjalankan di Linux/macOS dan `gradlew` belum memiliki permission
 executable, jalankan `bash gradlew run` atau berikan permission dengan
 `chmod +x gradlew`.
+
+Saat menjalankan CLI, gunakan terminal interaktif (misalnya VS Code Integrated Terminal), bukan panel Output. Lanterna membaca tombol langsung dari terminal sehingga input tidak memerlukan Enter. Terminal sebaiknya memiliki ukuran minimal 62 kolom × 21 baris.
 
 Gradle Wrapper akan mengunduh distribusi Gradle yang ditentukan pada
 konfigurasi wrapper ketika distribusi tersebut belum tersedia di
@@ -218,7 +238,8 @@ K01-I-IF2010-OOP-2026/
 │   │   ├── powerup/            # Power-Up dan spawner
 │   │   └── tile/               # Floor, Water, Switch, Gate, dan Exit
 │   ├── util/                   # Position, Direction, dan utilitas gerakan
-│   ├── view/                   # GUI, HUD, rendering, aset visual, dan audio
+│   ├── view/                   # GUI Swing, HUD, aset visual, dan audio
+│   │   └── cli/                # CLI renderer dan pengendali input terminal
 │   └── Main.java               # Entry point aplikasi
 ├── build.gradle
 ├── gradlew
@@ -261,7 +282,7 @@ proses pemuatan tidak membebani respons antarmuka.
 
 | NIM      | Nama                  | Tanggung Jawab                                                                                                                                                                                                                                                                                                                       |
 |----------|-----------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 18225027 | Pelangi Putri Sanyoto | Setup repository dan konfigurasi build; `GameMap`, `Grid`, hierarki `Tile` dan `Block`; lingkungan Blue Resort (`WaterTile`, `SwitchTile`, `GateTile`); `MapLoader`, `TileFactory`, dan `MapValidator`; hierarki exception; B02 Bomb Kick; serta B03 Map Maker termasuk `MapEditor`, `MapSaver`, dan integrasi validasi map. |
+| 18225027 | Pelangi Putri Sanyoto | Setup repository dan konfigurasi build; `GameMap`, `Grid`, hierarki `Tile` dan `Block`; lingkungan Blue Resort (`WaterTile`, `SwitchTile`, `GateTile`); `MapLoader`, `TileFactory`, dan `MapValidator`; hierarki exception; B02 Bomb Kick; B03 Map Maker termasuk `MapEditor`, `MapSaver`, dan integrasi validasi map; serta integrasi `CliRenderer` |
 | 18225033 | Faiq Fadhlul Bahri    | `PatrolEnemy`, `ChaseEnemy`, pathfinding, kerangka Boss, state dan fase Boss, serta Boss Leviathan beserta pola serangannya (`Tail Splash`, `Angler Smash`, `Bubble Attack`, dan `Tsunami`).                                                                                                                                         |
 | 18225079 | Grasella              | `Player`, mekanisme pergerakan dan nyawa Player, implementasi jenis Bomb dan Explosion, chain reaction, Power-Up dan Power-Up Spawner; serta pengelolaan UI/visual dan aset grafis permainan, termasuk sprite dan elemen visual antarmuka.                                                                                       |
 | 18225091 | Muhammad Orkhan       | `GameManager`, `GameWorld`, `GameState`, game loop, timer, score, dan alur permainan; pengaturan struktur dan integrasi `GuiRenderer` serta input GUI; serta pengaturan dan integrasi sound effect permainan.                                                                                                                    |
