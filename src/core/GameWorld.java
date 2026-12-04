@@ -9,7 +9,6 @@ import java.util.concurrent.locks.ReentrantLock;
 import core.WorldSnapshot.SoundEvents;
 import core.WorldSnapshot.SpriteView;
 import exception.BombPlacementException;
-import model.block.DestructibleBlock;
 import model.bomb.Bomb;
 import model.bomb.BombType;
 import model.bomb.Explosion;
@@ -25,6 +24,7 @@ import model.enemy.boss.attack.BubbleAttack;
 import model.enemy.projectile.Bubble;
 import model.entity.Player;
 import model.map.GameMap;
+import model.map.MapValidator;
 import model.powerup.PowerUp;
 import model.powerup.PowerUpSpawner;
 import model.powerup.PowerUpType;
@@ -131,15 +131,22 @@ public final class GameWorld {
     }
 
     private void reserveRemoteDetonator(PowerUpSpawner powerUpSpawner) {
-        // Blok D pertama di Blue Resort bisa dicapai lewat jalur dari spawn.
-        for (int row = 1; row <= currentMap.getHeight(); row++) {
-            for (int col = 1; col <= currentMap.getWidth(); col++) {
-                Position position = new Position(row, col);
-                if (currentMap.getTile(position) instanceof DestructibleBlock) {
-                    powerUpSpawner.addGuaranteedDrop(position, PowerUpType.REMOTE_DETONATOR);
-                    return;
-                }
-            }
+        MapValidator validator = new MapValidator();
+
+        // Power-Up yang sudah ditempatkan dan dapat dicapai sudah memenuhi jaminan.
+        if (validator.hasReachableRemoteDetonator(currentMap)) {
+            return;
+        }
+
+        // Jika belum ada, jamin drop pada Destructible Block yang dapat diserang.
+        Position guaranteedBlock =
+            validator.findReachableDestructibleBlock(currentMap);
+
+        if (guaranteedBlock != null) {
+            powerUpSpawner.addGuaranteedDrop(
+                guaranteedBlock,
+                PowerUpType.REMOTE_DETONATOR
+            );
         }
     }
 
