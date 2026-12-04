@@ -76,6 +76,7 @@ public final class GameWorld {
     private int bombsPlaced;
     private int powerUpsCollected;
     private String message = "";
+    private int lastBossPhase = 1;
 
     GameWorld(GameMap map) {
         this.currentMap = map;
@@ -630,6 +631,9 @@ public final class GameWorld {
         if (boss != null && !boss.isAlive()) {
             scoreManager.addScore(boss.getScoreValue());
             boss = null;
+        } else if (boss != null && boss.getCurrentPhase() > lastBossPhase) {
+            lastBossPhase = boss.getCurrentPhase();
+            message = "Leviathan enters Phase 2!";
         }
 
         if (wasExitLocked && allEnemiesDefeated()) {
