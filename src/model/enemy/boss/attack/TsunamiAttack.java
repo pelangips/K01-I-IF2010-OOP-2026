@@ -14,9 +14,7 @@ public class TsunamiAttack implements AttackPattern {
         }
         for(int col = 1; col <= context.mapCols(); col++) {
             Position pos = new Position(row, col);
-            if(!pos.equals(context.bossPos())) {
-                targets.add(pos);
-            }
+            addIfTarget(targets, pos, context);
         }
     }
 
@@ -26,9 +24,15 @@ public class TsunamiAttack implements AttackPattern {
         }
         for(int row = 1; row <= context.mapRows(); row++) {
             Position pos = new Position(row, col);
-            if(!pos.equals(context.bossPos())) {
-                targets.add(pos);
-            }
+            addIfTarget(targets, pos, context);
+        }
+    }
+
+    // Serangan boss tidak mengenai/merusak Block (F05.3.1 no. 8), jadi tile Block (termasuk tembok pinggir) dilewati.
+    private void addIfTarget(Set<Position> targets, Position pos, AttackContext context) {
+        boolean isBlock = context.blocksAttack() != null && context.blocksAttack().test(pos);
+        if (!isBlock && !pos.equals(context.bossPos())) {
+            targets.add(pos);
         }
     }
 
