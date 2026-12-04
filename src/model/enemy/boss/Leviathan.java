@@ -19,6 +19,9 @@ public class Leviathan extends Boss {
     public static final double DEFAULT_SPEED = 0.0;
     public static final int DEFAULT_MAX_HEALTH = 8;
 
+    private static final double OPENING_WARNING_DELAY_SECONDS = 3.0;
+    private static final AttackPattern TSUNAMI = new TsunamiAttack();
+
     private final List<Bubble> activeBubbles;
 
     public Leviathan() {
@@ -32,10 +35,20 @@ public class Leviathan extends Boss {
     public Leviathan(Position spawnPosition, int maxHealth) {
         super(spawnPosition, DEFAULT_SPEED, maxHealth, DEFAULT_SCORE, createDefaultPatterns());
         this.activeBubbles = new ArrayList<>();
+        this.state = BossState.COOLDOWN;
+        this.stateTimer = OPENING_WARNING_DELAY_SECONDS;
     }
 
     private static List<AttackPattern> createDefaultPatterns() {
-        return List.of(new TailSplashAttack(), new AnglerSmashAttack(), new BubbleAttack(), new TsunamiAttack());
+        return List.of(new TailSplashAttack(), new AnglerSmashAttack(), new BubbleAttack(), TSUNAMI);
+    }
+
+    @Override
+    protected AttackPattern chooseAttack(AttackContext context) {
+        if (lastAttack == null && TSUNAMI.isUsable(context)) {
+            return TSUNAMI;
+        }
+        return super.chooseAttack(context);
     }
 
     @Override 

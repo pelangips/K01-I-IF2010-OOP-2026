@@ -2,6 +2,7 @@ package model.enemy;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import util.Direction;
 import util.Position;
@@ -25,59 +26,48 @@ public class ChaseEnemy extends NormalEnemy {
         this.detectionRange = detectionRange;
     }
 
-    private boolean moveTowards(Position target, Predicate<Position> canEnter) {
-        Optional<Position> nextStep = Pathfinder.nextStep(position, target, canEnter);
-        if(nextStep.isEmpty()) {
-            return false;
-        }
-
-        Direction dir = findAdjacentDirection(position, nextStep.get());
-        if (dir == null) {
-            return false;
-        }
-        return tryMove(dir, canEnter);
+    private boolean detects(Position playerPos) {
+        return playerPos != null && position.manhattan(playerPos) <= detectionRange;
     }
 
-    // Cari jalan kembali jika player keluar dari radius deteksi saat musuh berada di luar rute.
-    private void returnOrPatrol (Predicate<Position> canEnter) {
+    public Position getPathTarget(Position playerPos, double elapsedSeconds) {
+        if (!isAlive() || moveCooldown > elapsedSeconds) {
+            return null;
+        }
+        if (detects(playerPos)) {
+            return playerPos;
+        }
+        // Cari jalan kembali jika player keluar dari radius deteksi saat musuh berada di luar rute.
         Position target = getCurrentPatrolTarget();
         boolean nearRoute = position.equals(target) || findAdjacentDirection(position, target) != null;
-        
-        if(nearRoute) {
-            moveAlongRoute(canEnter);
-        } else {
-            moveTowards(target, canEnter);
-        }
+        return nearRoute ? null : target;
     }
 
     public void updateMode (Position playerPos) {
-        if (playerPos == null) {
-            mode = EnemyMode.PATROL;
-            return;
-        }
-        int distance = position.manhattan(playerPos);
-        if (distance <= detectionRange) {
-            mode = EnemyMode.CHASE;
-        } else {
-            mode = EnemyMode.PATROL;
-        }
+        mode = detects(playerPos) ? EnemyMode.CHASE : EnemyMode.PATROL;
     }
 
     public void act (Position playerPos, Predicate<Position> canEnter) {
-        if(!isAlive()) {
+        act(playerPos, canEnter, (from, to) -> Pathfinder.nextStep(from, to, canEnter));
+    }
+
+    public void act(Position playerPos, Predicate<Position> canEnter,
+            BiFunction<Position, Position, Optional<Position>> nextStep) {
+        if (!isAlive()) {
             return;
         }
         updateMode(playerPos);
-        
-        if(moveCooldown > 0) {
+        Position target = getPathTarget(playerPos, 0);
+        if (target == null) {
+            moveAlongRoute(canEnter);
             return;
         }
-        
-        if(mode == EnemyMode.CHASE && playerPos != null) {
-            moveTowards(playerPos, canEnter);
-        } else {
-            returnOrPatrol(canEnter);
-        }
+        nextStep.apply(position, target).ifPresent(step -> {
+            Direction direction = findAdjacentDirection(position, step);
+            if (direction != null) {
+                tryMove(direction, canEnter);
+            }
+        });
     }
 
     public EnemyMode getMode() {

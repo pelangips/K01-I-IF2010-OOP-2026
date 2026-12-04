@@ -1,8 +1,11 @@
 package core;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -16,6 +19,7 @@ import model.bomb.ExplosionHandler;
 import model.bomb.ExplosionResult;
 import model.enemy.ChaseEnemy;
 import model.enemy.NormalEnemy;
+import model.enemy.Pathfinder;
 import model.enemy.PatrolEnemy;
 import model.enemy.boss.BossState;
 import model.enemy.boss.Leviathan;
@@ -153,7 +157,7 @@ public final class GameWorld {
     public boolean movePlayer(Direction direction) {
         lock.lock();
         try {
-            if (!player.isAlive()) {
+            if (checkResultLocked() != GameState.PLAYING) {
                 return false;
             }
 
@@ -336,7 +340,7 @@ public final class GameWorld {
     public void placeBomb() {
         lock.lock();
         try {
-            if (!player.isAlive()) {
+            if (checkResultLocked() != GameState.PLAYING) {
                 return;
             }
 
@@ -355,7 +359,7 @@ public final class GameWorld {
     public void selectBomb(BombType type) {
         lock.lock();
         try {
-            if (!player.isAlive()) {
+            if (checkResultLocked() != GameState.PLAYING) {
                 return;
             }
 
@@ -372,7 +376,7 @@ public final class GameWorld {
     public void detonateRemoteBombs() {
         lock.lock();
         try {
-            if (!player.isAlive()) {
+            if (checkResultLocked() != GameState.PLAYING) {
                 return;
             }
 
@@ -389,8 +393,11 @@ public final class GameWorld {
     boolean updatePlayerAndTimer(double deltaTime) {
         lock.lock();
         try {
+            if (checkResultLocked() != GameState.PLAYING) {
+                return false;
+            }
             timer.tick(deltaTime);
-            if (timer.isTimeUp() || !player.isAlive()) {
+            if (timer.isTimeUp()) {
                 return false;
             }
 
@@ -404,16 +411,21 @@ public final class GameWorld {
     GameState checkResult() {
         lock.lock();
         try {
-            if (timer.isTimeUp() || !player.isAlive()) {
-                return GameState.LOSE;
-            }
-            if (allEnemiesDefeated() && player.getPosition().equals(currentMap.getExit())) {
-                return GameState.WIN;
-            }
-            return GameState.PLAYING;
+            return checkResultLocked();
         } finally {
             lock.unlock();
         }
+    }
+
+    // Tiap perubahan world cek hasil karena executor berhenti setelah tick aktif selesai.
+    private GameState checkResultLocked() {
+        if (timer.isTimeUp() || !player.isAlive()) {
+            return GameState.LOSE;
+        }
+        if (allEnemiesDefeated() && player.getPosition().equals(currentMap.getExit())) {
+            return GameState.WIN;
+        }
+        return GameState.PLAYING;
     }
 
     private boolean allEnemiesDefeated() {
@@ -421,12 +433,18 @@ public final class GameWorld {
     }
 
     void updateEnemies(double deltaTime) {
+        Map<ChasePath, Position> chaseSteps = planChaseSteps(deltaTime);
         lock.lock();
         try {
+            if (checkResultLocked() != GameState.PLAYING) {
+                return;
+            }
             for (NormalEnemy enemy : enemies) {
                 enemy.update(deltaTime);
                 if (enemy instanceof ChaseEnemy chaseEnemy) {
-                    chaseEnemy.act(player.getPosition(), this::canEnemyEnter);
+                    // Cek ulang target dan tile tujuan karena world bisa berubah saat BFS.
+                    chaseEnemy.act(player.getPosition(), this::canEnemyEnter,
+                        (from, to) -> Optional.ofNullable(chaseSteps.get(new ChasePath(from, to))));
                 } else if (enemy instanceof PatrolEnemy patrolEnemy) {
                     patrolEnemy.act(this::canEnemyEnter);
                 }
@@ -443,6 +461,46 @@ public final class GameWorld {
         } finally {
             lock.unlock();
         }
+    }
+
+    private Map<ChasePath, Position> planChaseSteps(double deltaTime) {
+        List<ChasePath> paths = new ArrayList<>();
+        Set<Position> openTiles = new HashSet<>();
+        lock.lock();
+        try {
+            if (checkResultLocked() != GameState.PLAYING) {
+                return Map.of();
+            }
+            for (NormalEnemy enemy : enemies) {
+                if (enemy instanceof ChaseEnemy chaseEnemy) {
+                    Position target = chaseEnemy.getPathTarget(player.getPosition(), deltaTime);
+                    if (target != null) {
+                        paths.add(new ChasePath(enemy.getPosition(), target));
+                    }
+                }
+            }
+            if (paths.isEmpty()) {
+                return Map.of();
+            }
+            currentMap.forEachTile(tile -> {
+                if (canEnemyEnter(tile.getPosition())) {
+                    openTiles.add(tile.getPosition());
+                }
+            });
+        } finally {
+            lock.unlock();
+        }
+
+        // BFS hanya membaca salinan. Player dan bom bisa mengubah world selama pencarian.
+        Map<ChasePath, Position> steps = new HashMap<>();
+        for (ChasePath path : paths) {
+            Pathfinder.nextStep(path.from(), path.to(), openTiles::contains)
+                .ifPresent(step -> steps.put(path, step));
+        }
+        return steps;
+    }
+
+    private record ChasePath(Position from, Position to) {
     }
 
     private void updateBoss(double deltaTime) {
@@ -491,6 +549,9 @@ public final class GameWorld {
     void updateBombsAndMap(double deltaTime) {
         lock.lock();
         try {
+            if (checkResultLocked() != GameState.PLAYING) {
+                return;
+            }
             // Ledakan baru ditambah setelah yang lama di-update, biar durasinya utuh.
             for (Explosion explosion : explosions) {
                 explosion.update(deltaTime);

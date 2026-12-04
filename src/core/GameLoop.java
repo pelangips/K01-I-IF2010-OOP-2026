@@ -12,7 +12,7 @@ final class GameLoop implements Runnable {
 
     private final GameWorld world;
     private final BlockingQueue<Command> commands = new ArrayBlockingQueue<>(16);
-    private Direction heldDirection;
+    private volatile Direction heldDirection;
     private long lastTickNanos = System.nanoTime();
 
     GameLoop(GameWorld world) {
@@ -43,8 +43,11 @@ final class GameLoop implements Runnable {
         Command command = commands.poll();
         if (command != null) {
             command.execute(world);
-        } else if (heldDirection != null) {
-            world.movePlayer(heldDirection);
+        } else {
+            Direction direction = heldDirection;
+            if (direction != null) {
+                world.movePlayer(direction);
+            }
         }
     }
 }
