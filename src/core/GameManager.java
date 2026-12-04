@@ -4,6 +4,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import core.command.Command;
 import exception.InvalidMapException;
@@ -16,8 +17,10 @@ public final class GameManager {
 
     private static final GameManager INSTANCE = new GameManager();
 
-    private GameState state = GameState.MENU;
-    private GameWorld world;
+    // Tick berbagi read lock. Perubahan sesi menunggu semua tick aktif selesai.
+    private final ReentrantReadWriteLock lifecycle = new ReentrantReadWriteLock(true);
+    private volatile GameState state = GameState.MENU;
+    private volatile GameWorld world;
     private String currentMapPath;
     private GameLoop gameLoop;
     private ScheduledExecutorService executor;
@@ -29,7 +32,7 @@ public final class GameManager {
         return INSTANCE;
     }
 
-    public synchronized void startGame(String mapPath) throws InvalidMapException {
+    public void startGame(String mapPath) throws InvalidMapException {
         MapLoader mapLoader = new MapLoader();
         GameMap loadedMap = mapLoader.load(mapPath);
 
@@ -37,29 +40,50 @@ public final class GameManager {
         MapValidator mapValidator = new MapValidator();
         mapValidator.validate(loadedMap);
 
-        stopGameLoops();
-        world = new GameWorld(loadedMap);
-        currentMapPath = mapPath;
-        startGameLoops();
-    }
-
-    public synchronized void pause() {
-        if (state == GameState.PLAYING) {
-            state = GameState.PAUSED;
+        lifecycle.writeLock().lock();
+        try {
             stopGameLoops();
-        }
-    }
-
-    public synchronized void resume() {
-        if (state == GameState.PAUSED) {
-            // Loop dibikin ulang biar delta tick-nya ga ngitung waktu selama pause.
+            world = new GameWorld(loadedMap);
+            currentMapPath = mapPath;
             startGameLoops();
+        } finally {
+            lifecycle.writeLock().unlock();
         }
     }
 
-    public synchronized void restart() throws InvalidMapException {
-        if (world != null) {
-            startGame(currentMapPath);
+    public void pause() {
+        lifecycle.writeLock().lock();
+        try {
+            if (state == GameState.PLAYING) {
+                GameState result = world.checkResult();
+                stopGameLoops();
+                state = result == GameState.PLAYING ? GameState.PAUSED : result;
+            }
+        } finally {
+            lifecycle.writeLock().unlock();
+        }
+    }
+
+    public void resume() {
+        lifecycle.writeLock().lock();
+        try {
+            if (state == GameState.PAUSED) {
+                // Loop dibikin ulang biar delta tick-nya ga ngitung waktu selama pause.
+                startGameLoops();
+            }
+        } finally {
+            lifecycle.writeLock().unlock();
+        }
+    }
+
+    public void restart() throws InvalidMapException {
+        lifecycle.writeLock().lock();
+        try {
+            if (world != null) {
+                startGame(currentMapPath);
+            }
+        } finally {
+            lifecycle.writeLock().unlock();
         }
     }
 
@@ -90,37 +114,65 @@ public final class GameManager {
         );
     }
 
-    private synchronized void runTick(ScheduledExecutorService runningExecutor, Runnable loop) {
-        // Pause dan tick gantian masuk, dan task lama ga boleh jalan setelah resume.
-        if (state != GameState.PLAYING || executor != runningExecutor) {
-            return;
+    private void runTick(ScheduledExecutorService runningExecutor, Runnable loop) {
+        GameState result;
+        lifecycle.readLock().lock();
+        try {
+            if (executor != runningExecutor) {
+                return;
+            }
+
+            loop.run();
+            result = world.checkResult();
+        } finally {
+            lifecycle.readLock().unlock();
         }
 
-        loop.run();
-        GameState result = world.checkResult();
         if (result != GameState.PLAYING) {
-            state = result;
+            lifecycle.writeLock().lock();
+            try {
+                if (executor == runningExecutor) {
+                    stopGameLoops();
+                    state = result;
+                }
+            } finally {
+                lifecycle.writeLock().unlock();
+            }
+        }
+    }
+
+    public void enqueueCommand(Command command) {
+        lifecycle.readLock().lock();
+        try {
+            if (state == GameState.PLAYING) {
+                gameLoop.enqueue(command);
+            }
+        } finally {
+            lifecycle.readLock().unlock();
+        }
+    }
+
+    public void setHeldDirection(Direction direction) {
+        lifecycle.readLock().lock();
+        try {
+            if (state == GameState.PLAYING) {
+                gameLoop.setHeldDirection(direction);
+            }
+        } finally {
+            lifecycle.readLock().unlock();
+        }
+    }
+
+    public void backToMenu() {
+        lifecycle.writeLock().lock();
+        try {
             stopGameLoops();
+            world = null;
+            currentMapPath = null;
+            state = GameState.MENU;
+        } finally {
+            lifecycle.writeLock().unlock();
         }
-    }
-
-    public synchronized void enqueueCommand(Command command) {
-        if (state == GameState.PLAYING) {
-            gameLoop.enqueue(command);
-        }
-    }
-
-    public synchronized void setHeldDirection(Direction direction) {
-        if (state == GameState.PLAYING) {
-            gameLoop.setHeldDirection(direction);
-        }
-    }
-
-    public synchronized void backToMenu() {
-        stopGameLoops();
-        world = null;
-        currentMapPath = null;
-        state = GameState.MENU;
     }
 
     private void stopGameLoops() {
@@ -132,11 +184,11 @@ public final class GameManager {
         }
     }
 
-    public synchronized GameState getState() {
+    public GameState getState() {
         return state;
     }
 
-    public synchronized GameWorld getWorld() {
+    public GameWorld getWorld() {
         return world;
     }
 }
