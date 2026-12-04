@@ -1,82 +1,289 @@
-# Nangor Blast — IF2010 Pemrograman Berorientasi Objek 2026
+# Nangor Blast
 
-**Nangor Blast** adalah permainan aksi strategi bergaya *Bomberman* yang dikembangkan menggunakan bahasa pemrograman **Java** dengan menerapkan konsep Pemrograman Berorientasi Objek (OOP), *Design Pattern*, *SOLID Principles*, dan *Concurrency*. 
+**Nangor Blast** adalah permainan aksi-strategi bergaya *Bomberman* yang
+dikembangkan menggunakan **Java** untuk memenuhi Tugas Besar IF2010
+Pemrograman Berorientasi Objek 2026.
 
-Pada proyek ini, kelompok kami mengimplementasikan **Map Type B: Blue Resort** dengan mekanisme lingkungan khusus berupa **Water Tile**, **Switch**, dan **Gate**, serta Boss utama **Leviathan**.
+Kelompok mengimplementasikan **Map Type B: Blue Resort**, dengan
+lingkungan khusus berupa *Water Tile*, *Switch*, dan *Gate*, serta Boss
+bernama **Leviathan**. Aplikasi menggunakan antarmuka grafis berbasis
+Java Swing.
 
----
+## Daftar Isi
 
-## Struktur Direktori
+- [Fitur Permainan](#fitur-permainan)
+- [Kontrol](#kontrol)
+- [Map Type B–Blue Resort](#map-type-b--blue-resort)
+- [Map Maker](#map-maker)
+- [Teknologi dan Kebutuhan Sistem](#teknologi-dan-kebutuhan-sistem)
+- [Cara Menjalankan](#cara-menjalankan)
+- [Struktur Proyek](#struktur-proyek)
+- [Konsep OOP dan Design Pattern](#konsep-oop-dan-design-pattern)
+- [Pembagian Tugas](#pembagian-tugas)
+- [Assets](#assets)
 
-```text
-K01-I-IF2010-OOP-2026/
-├── src/                  
-├── config/               
-│   └── blue_resort.txt
-├── doc/                  
-├── build.gradle          
-├── Makefile              
-└── README.md             
+## Fitur Permainan
+
+### Fitur wajib
+
+| Kode | Fitur                  | Implementasi                                                                         |
+|------|------------------------|--------------------------------------------------------------------------------------|
+| F00  | Inisialisasi permainan | Pemuatan dan validasi map, inisialisasi Player, Enemy, Boss, dan timer               |
+| F01  | Player                 | Pergerakan, nyawa, respawn, invulnerability, kapasitas bom, dan pengumpulan Power-Up |
+| F02  | Bomb                   | Normal Bomb, Pumped Bomb, Remote Bomb, pemilihan jenis bom, dan remote detonation    |
+| F03  | Explosion              | Ledakan, jangkauan, damage, penghancuran block, dan chain reaction                   |
+| F04  | Block                  | Indestructible Block, Destructible Block, dan Reinforced Block                       |
+| F05  | Enemy dan Boss         | Patrol Enemy, Chase Enemy, serta Boss Leviathan dengan beberapa pola serangan        |
+| F06  | Power-Up               | Bomb Up, Fire Up, Speed Up, Remote Detonator, dan Heart                              |
+| F07  | Map Type B             | Water Tile, Switch, dan Gate pada Blue Resort                                        |
+| F08  | Score                  | Perhitungan skor permainan dan bonus akhir                                           |
+| F09  | Game Flow              | Main Menu, permainan, Pause, Resume, Restart, Win, dan Lose                          |
+
+### Fitur bonus yang diimplementasikan
+
+| Kode | Fitur                    | Implementasi                                                                                            |
+|------|--------------------------|---------------------------------------------------------------------------------------------------------|
+| B01  | Graphical User Interface | Antarmuka Java Swing, menu, HUD, tampilan permainan, dan layar status permainan                         |
+| B02  | Bomb Kick                | Player dapat menendang bom yang diam; bom meluncur sampai terhalang                                     |
+| B03  | Map Maker                | Membuat, memvalidasi, menyimpan, dan memainkan map kustom                                               |
+| B05  | Design Pattern           | Penerapan beberapa design pattern pada pengelolaan permainan, bom, input, lingkungan, dan serangan Boss |
+
+**B04 (Local Multiplayer) tidak termasuk fitur yang diimplementasikan
+pada versi ini.**
+
+## Kontrol
+
+Kontrol berikut tersedia ketika permainan sedang berjalan.
+
+| Tombol                               | Fungsi                                            |
+|--------------------------------------|---------------------------------------------------|
+| `W`, `A`, `S`, `D` atau tombol panah | Menggerakkan Player                               |
+| `B`                                  | Memasang bom sesuai jenis bom yang sedang dipilih |
+| `1`                                  | Memilih Normal Bomb                               |
+| `2`                                  | Memilih Pumped Bomb                               |
+| `3`                                  | Memilih Remote Bomb (memerlukan Remote Detonator) |
+| `Q`                                  | Meledakkan Remote Bomb yang masih aktif           |
+| `Esc`                                | Pause atau melanjutkan permainan                  |
+| Berjalan ke arah bom yang diam       | Menendang bom (Bomb Kick)                         |
+
+Tujuan permainan adalah mengalahkan seluruh Normal Enemy dan Boss
+Leviathan, kemudian mencapai Exit.
+
+## Map Type B–Blue Resort
+
+Map bawaan berada di `config/blue_resort.txt`.
+
+- Ukuran map: **14 kolom × 10 baris**.
+- Map memiliki Player Spawn, lima Enemy Spawn, Boss Spawn, dan Exit.
+- **Water Tile** dapat dilewati Player, tetapi memperlambat pergerakan.
+- **Switch** mengubah kondisi Gate.
+- **Gate** menghalangi pergerakan ketika tertutup dan dapat terbuka
+  melalui Switch.
+- Player harus menghindari area serangan Boss yang ditandai sebelum
+  serangan mengenai area tersebut.
+
+Map dibaca dari file teks. Setiap karakter merepresentasikan tile,
+spawn, atau Power-Up.
+
+### Simbol map
+
+| Simbol | Arti                 |
+|--------|----------------------|
+| `#`    | Indestructible Block |
+| `D`    | Destructible Block   |
+| `R`    | Reinforced Block     |
+| `.`    | Floor                |
+| `W`    | Water                |
+| `S`    | Switch               |
+| `G`    | Gate tertutup        |
+| `g`    | Gate terbuka         |
+| `P`    | Player Spawn         |
+| `E`    | Normal Enemy Spawn   |
+| `B`    | Boss Spawn           |
+| `X`    | Exit                 |
+| `+`    | Bomb Up              |
+| `f`    | Fire Up              |
+| `s`    | Speed Up             |
+| `r`    | Remote Detonator     |
+| `h`    | Heart                |
+
+## Map Maker
+
+Map Maker dapat dibuka melalui tombol **Map Maker** pada Main Menu.
+
+Alur penggunaan:
+
+1.  Pilih tool dari panel tool di sebelah papan map.
+2.  Klik sel pada grid untuk menempatkan atau mengganti tile, spawn,
+    atau Power-Up.
+3.  Tekan **Validate** untuk memeriksa kelayakan map.
+4.  Tekan **Save** untuk menyimpan map.
+5.  Tekan **Play Map** untuk memvalidasi, menyimpan, lalu memainkan map
+    yang dibuat.
+
+Map Maker menggunakan ukuran grid 14 × 10. Map yang disimpan melalui Map
+Maker menggunakan lokasi:
+
+``` text
+config/custom_map.txt
 ```
 
----
+## Teknologi dan Kebutuhan Sistem
 
-## Kebutuhan Sistem
+- **Bahasa:** Java
+- **JDK:** Java 17 atau lebih baru (JDK 21 direkomendasikan)
+- **Build tool:** Gradle Wrapper (versi Gradle ditentukan oleh
+  `gradle/wrapper/gradle-wrapper.properties`)
+- **GUI:** Java Swing
+- **Logging:** SLF4J
+- **Audio:** Java Sound API
 
-- **Java Development Kit (JDK):** Versi 17 atau lebih baru (disarankan JDK 21)
-- **Build Tool:** Gradle (menggunakan Gradle Wrapper yang tersedia di repository)
-- **GUI Framework:** Java Swing (bawaan JDK)
-- **Logging:** SLF4J (`slf4j-api` & `slf4j-simple`)
+Pastikan Java sudah terpasang dan perintah `java -version` dapat
+dijalankan dari terminal.
 
----
+## Cara Menjalankan
 
-## Cara Kompilasi dan Menjalankan Program
+Jalankan perintah dari direktori utama repository agar path relatif
+seperti `config/blue_resort.txt` dapat ditemukan.
 
-Pastikan terminal berada di direktori utama (*root*) repository, lalu jalankan perintah berikut menggunakan `make`:
+### Windows (Command Prompt atau PowerShell)
 
-1. **Kompilasi dan Build Program:**
-   ```bash
-   make build
-   ```
-2. **Menjalankan Aplikasi GUI:**
-   ```bash
-   make run
-   ```
-3. **Membersihkan Hasil Build:**
-   ```bash
-   make clean
-   ```
+Build:
 
-*(Alternatif tanpa `make`: jalankan `./gradlew build`, `./gradlew run`, atau `./gradlew clean` di Linux/macOS, serta `gradlew.bat build` / `gradlew.bat run` di Windows.)*
+``` bat
+gradlew.bat build
+```
 
----
+Menjalankan aplikasi:
 
-## Pembagian Tugas Kelompok
+``` bat
+gradlew.bat run
+```
 
-| NIM | Nama | Tugas |
-| :--- | :--- | :--- |
-| 18225027 | Pelangi Putri Sanyoto | **Map, Environment & Infra:** Setup repository, Gradle, `Makefile`, `README.md`, konfigurasi `config/BlueResort.txt`, dan logging SLF4J; merancang Diagram 4 & 5 dan menggabungkan seluruh Class Diagram; mengimplementasikan `GameMap`, `Grid<T>`, hierarki `Tile` & `Block`, mekanisme lingkungan Blue Resort (`WaterTile`, `SwitchTile`, `GateTile` dengan tunda penutupan), `MapLoader`, `TileFactory`, `MapValidator` (validasi dimensi, spawn, dan keterjangkauan BFS), serta hierarki `GameException`. |
-| 18225033 | Faiq Fadhlul Bahri | **Enemy & Boss Leviathan:** Merancang Diagram 3 (state Boss dan rute patroli 5 Normal Enemy); mengimplementasikan `PatrolEnemy`, `ChaseEnemy` (deteksi jarak 3 tile dan pathfinding BFS via `Pathfinder`), kerangka `Boss` (sistem fase, warning `!` 1 detik, cooldown 5 detik, kondisi rentan 4 detik, aturan tidak mengulang serangan sama), serta Boss **Leviathan** dengan 4 pola serangan (`TailSplash`, `AnglerSmash`, `BubbleAttack` + projectile `Bubble`, dan `Tsunami`). |
-| 18225079 | Grasella | **Player, Bomb, Explosion & Power-Up:** Merancang Diagram 2 dan aturan penyebaran ledakan; mengimplementasikan `Player` (pergerakan, kecepatan efektif di `WaterTile`, sistem nyawa, respawn, dan invulnerability 1,5 detik), 3 jenis bom (`NormalBomb`, `PumpedBomb`, `RemoteBomb` beserta `BombFactory`), aksi remote detonate, `Explosion` & `ExplosionHandler` (chain reaction terbatas), serta `PowerUp` & `PowerUpSpawner` (peluang drop 30% dan jaminan drop `Remote Detonator`). |
-| 18225091 | Muhammad Orkhan | **Core, Game Flow & GUI:** Merancang Diagram 1 (arsitektur thread & locking); mengimplementasikan `GameManager` (Singleton), `GameWorld`, `GameState`, multithreading (`GameLoop`, `EnemyLoop`, `BombMapLoop`, `GameTimer`), `ScoreManager`, alur Menu Utama, *How to Play*, Pause/Restart/Game Over, serta antarmuka **GUI** (`GuiRenderer` dan penanganan input keyboard GUI berbasis `Command`). |
+Membersihkan hasil build:
 
----
+``` bat
+gradlew.bat clean
+```
 
-## Daftar Fitur dan Status Pengerjaan
+### Linux / macOS
 
-### Fitur Wajib
-- [x] **F00** — Inisialisasi Permainan & Validasi Map
-- [x] **F01** — Player (Pergerakan, Nyawa, Respawn, Interaksi Bomb)
-- [x] **F02** — Bomb (Normal Bomb, Pumped Bomb, Remote Bomb)
-- [x] **F03** — Explosion & Chain Reaction
-- [x] **F04** — Block (Indestructible Block & Destructible Block)
-- [x] **F05** — Enemy (Patrol Enemy, Chase Enemy, & Boss Leviathan)
-- [x] **F06** — Power-Up (Bomb Up, Fire Up, Speed Up, Remote Detonator, Heart)
-- [x] **F07** — Map Type B: Blue Resort (Water Tile, Switch, Gate)
-- [x] **F08** — Score & Perhitungan Bonus Akhir
-- [x] **F09** — Game Flow (Main Menu, Game Loop Paralel, Pause, Game Over)
+Build:
 
-### Fitur Bonus
-- [x] **B01** — Graphical User Interface (GUI)
-- [ ] **B03** — Map Maker
-- [x] **B05** — Implementasi Design Pattern (Singleton, Strategy, Observer, Factory, Command, State)
+``` bash
+./gradlew build
+```
+
+Menjalankan aplikasi:
+
+``` bash
+./gradlew run
+```
+
+Membersihkan hasil build:
+
+``` bash
+./gradlew clean
+```
+
+Jika menjalankan di Linux/macOS dan `gradlew` belum memiliki permission
+executable, jalankan `bash gradlew run` atau berikan permission dengan
+`chmod +x gradlew`.
+
+Gradle Wrapper akan mengunduh distribusi Gradle yang ditentukan pada
+konfigurasi wrapper ketika distribusi tersebut belum tersedia di
+komputer.
+
+## Struktur Proyek
+
+``` text
+K01-I-IF2010-OOP-2026/
+├── assets/
+│   ├── fonts/                 # Font yang digunakan antarmuka
+│   ├── png128/                # Sprite Player, Enemy, Bomb, tile, dan Power-Up
+│   ├── soundtrack/sfx/        # Sound effect permainan
+│   └── ui/                    # Background dan aset visual antarmuka
+├── config/
+│   ├── blue_resort.txt        # Map bawaan Blue Resort
+│   └── custom_map.txt         # Map hasil penyimpanan Map Maker
+├── doc/                       # Dokumentasi proyek
+├── gradle/wrapper/            # Konfigurasi Gradle Wrapper
+├── src/
+│   ├── core/                  # GameManager, GameWorld, game loop, dan score
+│   │   └── command/           # Implementasi Command untuk input permainan
+│   ├── exception/             # Exception khusus permainan
+│   ├── model/
+│   │   ├── block/             # Hierarki Block
+│   │   ├── bomb/              # Bomb, Explosion, dan BombFactory
+│   │   ├── enemy/              # Normal Enemy, Boss, dan pola serangan
+│   │   ├── entity/             # Entity, Player, dan interface terkait
+│   │   ├── map/                # GameMap, MapLoader, MapEditor, MapSaver, Validator
+│   │   ├── powerup/            # Power-Up dan spawner
+│   │   └── tile/               # Floor, Water, Switch, Gate, dan Exit
+│   ├── util/                   # Position, Direction, dan utilitas gerakan
+│   ├── view/                   # GUI, HUD, rendering, aset visual, dan audio
+│   └── Main.java               # Entry point aplikasi
+├── build.gradle
+├── gradlew
+├── gradlew.bat
+├── Makefile
+└── README.md
+```
+
+## Konsep OOP dan Design Pattern
+
+Proyek menggunakan abstraksi dan pewarisan pada entitas permainan,
+misalnya hierarki `Bomb`, `Enemy`, `Block`, dan `Tile`. Interface
+digunakan untuk memisahkan kemampuan atau kontrak perilaku, sedangkan
+komponen `core`, `model`, dan `view` memisahkan pengelolaan permainan,
+data/perilaku permainan, dan antarmuka.
+
+Beberapa design pattern yang digunakan:
+
+| Pattern   | Contoh implementasi                                                                  | Peran                                                       |
+|-----------|--------------------------------------------------------------------------------------|-------------------------------------------------------------|
+| Singleton | `GameManager`                                                                        | Menyediakan satu pengelola utama permainan                  |
+| Factory   | `BombFactory`, `TileFactory`                                                         | Membuat objek Bomb dan Tile berdasarkan jenis atau simbol   |
+| Observer  | `SwitchTile`, `SwitchObserver`, `GateTile`                                           | Menghubungkan aktivasi Switch dengan perubahan kondisi Gate |
+| Strategy  | `AttackPattern` dan kelas pola serangan Boss                                         | Memisahkan variasi pola serangan Boss                       |
+| Command   | `Command`, `MoveCommand`, `PlaceBombCommand`, `SelectBombCommand`, `DetonateCommand` | Mengemas aksi/input Player sebagai objek perintah           |
+
+Pengelolaan alur permainan dan Boss juga menggunakan state berbasis
+enum, antara lain `GameState` dan `BossState`.
+
+### Concurrency
+
+Pengaturan tick permainan menggunakan `ScheduledExecutorService` untuk
+task Player, Bomb/Map, dan Enemy. Antarmuka Swing berjalan pada Event
+Dispatch Thread (EDT). Pengaksesan dan perubahan state dunia permainan
+dikoordinasikan melalui mekanisme sinkronisasi dan locking pada bagian
+yang membutuhkannya. Pemuatan audio dilakukan melalui `SwingWorker` agar
+proses pemuatan tidak membebani respons antarmuka.
+
+## Pembagian Tugas
+
+| NIM      | Nama                  | Tanggung Jawab                                                                                                                                                                                                                                                                                                                       |
+|----------|-----------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 18225027 | Pelangi Putri Sanyoto | Setup repository dan konfigurasi build; `GameMap`, `Grid`, hierarki `Tile` dan `Block`; lingkungan Blue Resort (`WaterTile`, `SwitchTile`, `GateTile`); `MapLoader`, `TileFactory`, dan `MapValidator`; hierarki exception; B02 Bomb Kick; serta B03 Map Maker termasuk `MapEditor`, `MapSaver`, dan integrasi validasi map. |
+| 18225033 | Faiq Fadhlul Bahri    | `PatrolEnemy`, `ChaseEnemy`, pathfinding, kerangka Boss, state dan fase Boss, serta Boss Leviathan beserta pola serangannya (`Tail Splash`, `Angler Smash`, `Bubble Attack`, dan `Tsunami`).                                                                                                                                         |
+| 18225079 | Grasella              | `Player`, mekanisme pergerakan dan nyawa Player, implementasi jenis Bomb dan Explosion, chain reaction, Power-Up dan Power-Up Spawner; serta pengelolaan UI/visual dan aset grafis permainan, termasuk sprite dan elemen visual antarmuka.                                                                                       |
+| 18225091 | Muhammad Orkhan       | `GameManager`, `GameWorld`, `GameState`, game loop, timer, score, dan alur permainan; pengaturan struktur dan integrasi `GuiRenderer` serta input GUI; serta pengaturan dan integrasi sound effect permainan.                                                                                                                    |
+
+Pembagian tugas di atas menjelaskan tanggung jawab utama masing-masing
+anggota. Beberapa komponen saling terintegrasi sehingga pengerjaan dan
+pengujian dilakukan bersama.
+
+## Assets
+
+Aset proyek disimpan di dalam direktori `assets/`:
+
+- `assets/png128/`: sprite Player, Enemy, Boss, Bomb, tile, Power-Up,
+  dan efek.
+- `assets/ui/`: background dan logo antarmuka.
+- `assets/fonts/`: font antarmuka beserta berkas lisensinya.
+- `assets/soundtrack/sfx/`: efek suara langkah, kematian, ledakan,
+  pemasangan bom, dan pengambilan Power-Up.
+
+Aset audio dan visual dimuat oleh aplikasi melalui resource/classpath
+atau lokasi file sesuai implementasinya. Jalankan aplikasi dari
+direktori utama repository agar file konfigurasi map dapat ditemukan.
