@@ -31,7 +31,7 @@ public final class CliApplication {
     private boolean launchGui;
     private String menuMessage = "";
 
-    /** @return true when the user chooses the Swing GUI; Map Maker remains GUI-only. */
+    /** @return true when the user chose to open the Swing GUI / Map Maker. */
     public boolean run() {
         Screen screen = null;
         try {

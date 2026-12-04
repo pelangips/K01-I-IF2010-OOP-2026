@@ -26,7 +26,7 @@ final class CliRenderer {
         centered(g, center, 8, "[1] Start Blue Resort", TextColor.ANSI.GREEN);
         centered(g, center, 9, "[2] Start Custom Map (config/custom_map.txt)", TextColor.ANSI.GREEN);
         centered(g, center, 10, "[H] How to Play", TextColor.ANSI.YELLOW);
-        centered(g, center, 11, "[G] Open GUI (Map Maker is available there)", TextColor.ANSI.MAGENTA);
+        centered(g, center, 11, "[G] Open GUI / Map Maker", TextColor.ANSI.MAGENTA);
         centered(g, center, 12, "[Q] Exit", TextColor.ANSI.RED);
         centered(g, center, 16, "Defeat every enemy and Leviathan, then reach the exit.", TextColor.ANSI.WHITE);
         if (message != null && !message.isBlank()) {

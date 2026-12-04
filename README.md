@@ -149,34 +149,30 @@ seperti `config/blue_resort.txt` dapat ditemukan.
 
 ### Windows (Command Prompt atau PowerShell)
 
+Perintah berikut juga dapat dijalankan langsung dari **VS Code → Terminal → New Terminal**. Pastikan terminal berada di direktori utama repository.
+
 Build:
 
 ``` bat
-gradlew.bat build
+.\gradlew.bat build
 ```
 
-Menjalankan aplikasi dengan GUI (mode default):
+Menjalankan aplikasi dalam mode GUI (default):
 
 ``` bat
-gradlew.bat run
+.\gradlew.bat run
 ```
 
-Menjalankan CLI sebagai frontend alternatif:
+Menjalankan CLI melalui terminal (frontend alternatif):
 
 ``` bat
-gradlew.bat run --args="--cli"
-```
-
-Menjalankan GUI secara eksplisit:
-
-``` bat
-gradlew.bat run --args="--gui"
+.\gradlew.bat run --args="--cli"
 ```
 
 Membersihkan hasil build:
 
 ``` bat
-gradlew.bat clean
+.\gradlew.bat clean
 ```
 
 ### Linux / macOS
@@ -187,22 +183,16 @@ Build:
 ./gradlew build
 ```
 
-Menjalankan aplikasi dengan GUI (mode default):
+Menjalankan aplikasi dalam mode GUI (default):
 
 ``` bash
 ./gradlew run
 ```
 
-Menjalankan CLI sebagai frontend alternatif:
+Menjalankan CLI melalui terminal (frontend alternatif):
 
 ``` bash
 ./gradlew run --args="--cli"
-```
-
-Menjalankan GUI secara eksplisit:
-
-``` bash
-./gradlew run --args="--gui"
 ```
 
 Membersihkan hasil build:
@@ -215,8 +205,7 @@ Jika menjalankan di Linux/macOS dan `gradlew` belum memiliki permission
 executable, jalankan `bash gradlew run` atau berikan permission dengan
 `chmod +x gradlew`.
 
-Map Maker tetap hanya tersedia melalui GUI. Saat menggunakan CLI, pilih
-opsi `G` untuk membuka GUI, lalu buka Map Maker dari Main Menu.
+Saat menjalankan CLI, gunakan terminal interaktif (misalnya VS Code Integrated Terminal), bukan panel Output. Lanterna membaca tombol langsung dari terminal sehingga input tidak memerlukan Enter. Terminal sebaiknya memiliki ukuran minimal 62 kolom × 21 baris.
 
 Gradle Wrapper akan mengunduh distribusi Gradle yang ditentukan pada
 konfigurasi wrapper ketika distribusi tersebut belum tersedia di

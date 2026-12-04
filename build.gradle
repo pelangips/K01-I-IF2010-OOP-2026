@@ -32,3 +32,9 @@ processResources {
         include '**/*.png', '**/*.ttf', 'fonts/OFL.txt', 'soundtrack/sfx/*.wav'
     }
 }
+
+// Forward keyboard input from the invoking terminal to the CLI (Lanterna).
+// This also enables interactive play from the VS Code Integrated Terminal.
+tasks.named('run', JavaExec) {
+    standardInput = System.in
+}

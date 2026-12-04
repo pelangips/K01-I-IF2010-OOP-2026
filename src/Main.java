@@ -9,7 +9,8 @@ import view.cli.CliApplication;
 public class Main {
 
     public static void main(String[] args) {
-        // GUI tetap menjadi frontend default. CLI tersedia sebagai frontend alternatif.
+        // GUI tetap menjadi frontend utama. CLI dapat dijalankan secara eksplisit
+        // melalui argumen --cli dari terminal (termasuk VS Code Integrated Terminal).
         if (args.length > 0 && "--cli".equalsIgnoreCase(args[0])) {
             boolean openGui = new CliApplication().run();
             if (openGui) {
@@ -18,7 +19,7 @@ public class Main {
             return;
         }
 
-        // --gui dapat digunakan secara eksplisit; tanpa argumen juga membuka GUI.
+        // Default dan argumen --gui menjalankan GUI Swing.
         launchGui();
     }
 
