@@ -48,9 +48,6 @@ Java Swing.
 | B03  | Map Maker                | Membuat, memvalidasi, menyimpan, dan memainkan map kustom                                               |
 | B05  | Design Pattern           | Penerapan beberapa design pattern pada pengelolaan permainan, bom, input, lingkungan, dan serangan Boss |
 
-**B04 (Local Multiplayer) tidak termasuk fitur yang diimplementasikan
-pada versi ini.**
-
 ## Kontrol
 
 Kontrol berikut tersedia ketika permainan sedang berjalan.
